@@ -1,0 +1,82 @@
+name: Source and installer checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_install_source.py -v
+      - run: python -m unittest discover -s tests -p test_portable_release_payload.py -v
+      - run: python scripts/audit_public.py
+      - run: python -m compileall -q installer scripts
+  upg-container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r tools/upg-requirements.txt
+      - run: python -m unittest discover -s tests -p test_sony_upg.py -v
+      - run: python -m unittest discover -s tests -p test_windows_compat.py -v
+      - run: python -m unittest discover -s tests -p test_unified_windows.py -v
+      - run: python -m unittest discover -s tests -p test_stock_exe.py -v
+      - run: python -m unittest discover -s tests -p test_stock_bootstrap.py -v
+  installer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r tools/upg-requirements.txt
+      - run: python -m unittest discover -s installer/tests -v
+  windows-bootstrap:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s installer/tests -p test_bootstrap.py -v
+      - run: python installer/setup_walkman_one.py --help
+      - run: python -m compileall -q installer
+      - run: python -m unittest discover -s installer/tests -p test_windows_bundle.py -v
+      - run: python -m unittest discover -s installer/tests -p test_windows_gui.py -v
+      - run: python -m unittest discover -s installer/tests -p test_uninstall.py -v
+      - run: python -m unittest discover -s installer/tests -p test_maintenance.py -v
+      - run: python -m unittest discover -s installer/tests -p test_recovery.py -v
+      - run: python -m pip install -r tools/upg-requirements.txt
+      - run: python -m unittest discover -s tests -p 'test_firmware_*.py' -v
+      - run: python -m unittest discover -s tests -p 'test_stock*.py' -v
+      - name: Exercise device transactions with Git for Windows shell
+        shell: powershell
+        run: |
+          $env:PATH = "C:\Program Files\Git\usr\bin;$env:PATH"
+          python -m unittest discover -s installer/tests -p test_wampy_quiescence.py -v
+      - name: Set up pinned compiler for Sony-window fixtures
+        shell: powershell
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $archive = Join-Path $env:RUNNER_TEMP 'zig-0.14.1.zip'
+          $toolRoot = Join-Path $env:RUNNER_TEMP 'zx300-zig'
+          Invoke-WebRequest -Uri 'https://ziglang.org/download/0.14.1/zig-x86_64-windows-0.14.1.zip' -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne '554f5378228923ffd558eac35e21af020c73789d87afeabf4bfd16f2e6feed2c') { throw 'Compiler archive SHA256 mismatch' }
+          Expand-Archive -LiteralPath $archive -DestinationPath $toolRoot
+          "ZX300_TEST_CC=$toolRoot\zig-x86_64-windows-0.14.1\zig.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Sony-window bridge and package regression without USB
+        run: |
+          python -m unittest discover -s tests -p test_sony_bridge.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_package_sony_windows.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_unified_windows.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # The retired 0.5.7 GUI remains covered by its maintenance tests above.
+      # Releases are assembled from the Sony-window route and reviewed locally;
+      # this job must not publish old GUI installers or screenshots as assets.

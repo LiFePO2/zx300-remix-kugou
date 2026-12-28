@@ -1,0 +1,15 @@
+/sources/
+/build/
+/dist/
+/firmware/
+/evidence/
+/backups/
+/zx300-setup/
+/.private/
+__pycache__/
+*.pyc
+.DS_Store
+core
+.env
+*.tlv
+*.log
