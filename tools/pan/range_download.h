@@ -84,7 +84,7 @@ static int fetch_ranges(const char*url,FILE*file,size_t total){
  curl_easy_setopt(c,CURLOPT_CAINFO,ROOT "/ca.pem");curl_easy_setopt(c,CURLOPT_IPRESOLVE,CURL_IPRESOLVE_V4);
  curl_easy_setopt(c,CURLOPT_CONNECTTIMEOUT,15L);curl_easy_setopt(c,CURLOPT_LOW_SPEED_LIMIT,512L);curl_easy_setopt(c,CURLOPT_LOW_SPEED_TIME,20L);
  curl_easy_setopt(c,CURLOPT_NOSIGNAL,1L);curl_easy_setopt(c,CURLOPT_NOPROGRESS,0L);
- curl_easy_setopt(c,CURLOPT_USERAGENT,"ZX300-PAN/0.1");curl_easy_setopt(c,CURLOPT_REFERER,"https://music.163.com/");
+ curl_easy_setopt(c,CURLOPT_USERAGENT,"ZX300-PAN/0.1");
  curl_easy_setopt(c,CURLOPT_HEADERFUNCTION,range_header);curl_easy_setopt(c,CURLOPT_HEADERDATA,&r);
  curl_easy_setopt(c,CURLOPT_WRITEFUNCTION,range_receive);curl_easy_setopt(c,CURLOPT_WRITEDATA,&r);
  curl_easy_setopt(c,CURLOPT_XFERINFOFUNCTION,range_progress);curl_easy_setopt(c,CURLOPT_XFERINFODATA,&r);
