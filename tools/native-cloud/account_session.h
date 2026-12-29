@@ -21,6 +21,9 @@
 #endif
 #endif
 
+#define ACCOUNT_TOKEN_MAX 255
+#define ACCOUNT_USERID_MAX 31
+
 struct account_session { bool saved, expired; };
 
 /* Kugou keeps login state in two private files instead of a cookie jar.
@@ -45,7 +48,8 @@ static bool account_token_file(const char *path,char *out,size_t cap,bool numeri
     out[n]=0;
     while(n>0&&(out[n-1]=='\n'||out[n-1]=='\r'))out[--n]=0;
     if(!n)return false;
-    if(numeric)for(ssize_t i=0;i<n;i++)if(out[i]<'0'||out[i]>'9')return false;
+    if(numeric){if(n>ACCOUNT_USERID_MAX)return false;for(ssize_t i=0;i<n;i++)if(out[i]<'0'||out[i]>'9')return false;}
+    else if(n>ACCOUNT_TOKEN_MAX)return false;
     return true;
 }
 

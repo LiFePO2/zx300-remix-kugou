@@ -68,6 +68,20 @@ int main(int argc, char **argv)
     assert(!token("uid_bad", true));
     put("uid_neg", "-1\n", 0600);
     assert(!token("uid_neg", true));
+    /* Limits match the worker: token <=255 bytes, userid <=31 digits. */
+    put("uid_long", "12345678901234567890123456789012\n", 0600);
+    assert(!token("uid_long", true));
+    {
+        char tok200[201], tok256[257], path200[512], path256[512], big[512];
+        memset(tok200, 'a', 200); tok200[200] = 0;
+        memset(tok256, 'a', 256); tok256[256] = 0;
+        put("tok200", tok200, 0600);
+        put("tok256", tok256, 0600);
+        snprintf(path200, sizeof(path200), "%s/tok200", dir);
+        snprintf(path256, sizeof(path256), "%s/tok256", dir);
+        assert(account_token_file(path200, big, sizeof(big), false));
+        assert(!account_token_file(path256, big, sizeof(big), false));
+    }
 
     struct account_session state = {.saved = true};
     account_result(&state, "daily", false, "", "error=collection_request_failed\n");

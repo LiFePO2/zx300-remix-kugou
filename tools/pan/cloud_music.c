@@ -156,6 +156,44 @@ static int is_hex32(const char *s){
     for(int i=0;i<32;i++)if(!isxdigit((unsigned char)s[i]))return 0;
     return 1;
 }
+/* Limits shared with native-cloud/account_session.h: a 255-byte token and
+ * a 31-digit numeric Kugou userid. */
+#define CLOUD_TOKEN_MAX 255
+#define CLOUD_USERID_MAX 31
+static int valid_token(const char *s){
+    if(!s)return 0;size_t n=strlen(s);
+    if(n<1||n>CLOUD_TOKEN_MAX)return 0;
+    for(size_t i=0;i<n;i++){unsigned char c=(unsigned char)s[i];if(c<0x21||c>0x7e)return 0;}
+    return 1;
+}
+static int valid_userid(const char *s){
+    if(!s)return 0;size_t n=strlen(s);
+    if(n<1||n>CLOUD_USERID_MAX)return 0;
+    int nonzero=0;
+    for(size_t i=0;i<n;i++){unsigned char c=(unsigned char)s[i];if(c<'0'||c>'9')return 0;if(c!='0')nonzero=1;}
+    return nonzero;
+}
+/* Lower-case host (optionally with a numeric :port) ending in a Kugou
+ * suffix. Rejects userinfo, whitespace/control bytes and subdomain spoofs. */
+static int host_allowed(const char *host,size_t hn,const char *suffix){
+    if(!hn||hn>200)return 0;
+    char b[208];memcpy(b,host,hn);b[hn]=0;
+    char *colon=strchr(b,':');
+    if(colon){
+        if(colon==b||colon[1]==0||strlen(colon+1)>5)return 0;
+        for(const char *q=colon+1;*q;q++)if(*q<'0'||*q>'9')return 0;
+        *colon=0;hn=strlen(b);
+    }
+    if(!hn||b[0]=='.'||b[0]=='-')return 0;
+    for(size_t i=0;i<hn;i++){unsigned char c=(unsigned char)b[i];
+        if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='.'||c=='-'))return 0;}
+    size_t sn=strlen(suffix);
+    return hn>sn&&!strcmp(b+hn-sn,suffix);
+}
+static int url_safe_text(const char *s){
+    for(const unsigned char *q=(const unsigned char*)s;*q;q++)if(*q<0x21||*q>=0x7f)return 0;
+    return 1;
+}
 static int rng_bytes(unsigned char *out,size_t n){
     if(kg_rng_ready)return mbedtls_ctr_drbg_random(&kg_drbg,out,n)==0;
     int fd=open("/dev/urandom",O_RDONLY);
@@ -286,8 +324,10 @@ static int private_read(const char *name,char *out,size_t cap){
     if(!cap)return 0;out[0]=0;
     char path[256];snprintf(path,sizeof(path),ACCOUNT "/%s",name);
     int fd=open(path,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);if(fd<0)return 0;
-    ssize_t n=read(fd,out,cap-1);close(fd);
-    if(n<=0){out[0]=0;return 0;}
+    ssize_t n=read(fd,out,cap-1);
+    if(n<=0){close(fd);out[0]=0;return 0;}
+    char extra=0;ssize_t more=read(fd,&extra,1);close(fd);
+    if(more>0){out[0]=0;return 0;}
     out[n]=0;while(n>0&&(out[n-1]=='\n'||out[n-1]=='\r'))out[--n]=0;
     return n>0;
 }
@@ -327,7 +367,7 @@ static int device_dev(char dev[32]){
     return private_write("dev",dev);
 }
 static void kg_defaults(struct kvs *p){
-    char guid[40]={0},mid[64]={0},dfid[64]={0},token[128]={0},userid[32]={0};
+    char guid[40]={0},mid[64]={0},dfid[64]={0},token[CLOUD_TOKEN_MAX+1]={0},userid[CLOUD_USERID_MAX+1]={0};
     device_guid(guid);if(guid[0])device_mid(guid,mid);
     if(!private_read("dfid",dfid,sizeof(dfid)))snprintf(dfid,sizeof(dfid),"-");
     kv_set(p,"dfid",dfid);
@@ -336,8 +376,8 @@ static void kg_defaults(struct kvs *p){
     kv_num(p,"appid",KG_APPID);
     kv_num(p,"clientver",KG_CLIENTVER);
     kv_num(p,"clienttime",(long long)time(NULL));
-    if(private_read("token",token,sizeof(token))&&token[0])kv_set(p,"token",token);
-    if(private_read("userid",userid,sizeof(userid))&&strtoul(userid,NULL,10)>0)kv_set(p,"userid",userid);
+    if(private_read("token",token,sizeof(token))&&valid_token(token))kv_set(p,"token",token);
+    if(private_read("userid",userid,sizeof(userid))&&valid_userid(userid))kv_set(p,"userid",userid);
 }
 
 /* ------------------------------------------------------------------ */
@@ -612,10 +652,10 @@ static int device_ensure(int register_now){
 
 /* Device registration: AES-CBC(device JSON) + RSA({"aes","uid","token"}). */
 static int kg_try_register(void){
-    char guid[40]={0},mid[64]={0},token[128]={0},userid[32]={0};
+    char guid[40]={0},mid[64]={0},token[CLOUD_TOKEN_MAX+1]={0},userid[CLOUD_USERID_MAX+1]={0};
     if(!device_guid(guid)||!device_mid(guid,mid))return 0;
-    if(!private_read("token",token,sizeof(token)))token[0]=0;
-    if(!private_read("userid",userid,sizeof(userid)))userid[0]=0;
+    if(!private_read("token",token,sizeof(token))||!valid_token(token))token[0]=0;
+    if(!private_read("userid",userid,sizeof(userid))||!valid_userid(userid))userid[0]=0;
     unsigned char rnd[6];if(!rng_bytes(rnd,sizeof(rnd)))return 0;
     static const char alpha[]="0123456789abcdefghijklmnopqrstuvwxyz";
     char seed[8];for(int i=0;i<6;i++)seed[i]=alpha[rnd[i]%36];seed[6]=0;
@@ -692,7 +732,7 @@ static void copy_field(char *dst,size_t cap,const char *src){
     while(o&&dst[o-1]==' ')dst[--o]=0;
 }
 static void normalize_cover(const char *src,char *out,size_t cap){
-    out[0]=0;if(!src||!*src)return;
+    out[0]=0;if(!src||!*src||!url_safe_text(src))return;
     const char *rest=NULL;
     if(!strncmp(src,"https://",8))rest=src+8;
     else if(!strncmp(src,"http://",7))rest=src+7;
@@ -700,11 +740,9 @@ static void normalize_cover(const char *src,char *out,size_t cap){
     const char *slash=strchr(rest,'/');if(!slash)return;
     char host[128];size_t hn=(size_t)(slash-rest);if(!hn||hn>=sizeof(host))return;
     for(size_t i=0;i<hn;i++)host[i]=(char)tolower((unsigned char)rest[i]);host[hn]=0;
-    if(strchr(host,'@'))return;
-    int ok=0;const char *suffixes[]={".kugou.com",".kgimg.com"};
-    for(unsigned i=0;i<2;i++){size_t sn=strlen(suffixes[i]);if(hn>sn&&!strcmp(host+hn-sn,suffixes[i]))ok=1;}
-    if(!ok)return;
-    char tmp[1024];snprintf(tmp,sizeof(tmp),"https://%s",rest);
+    if(!host_allowed(host,hn,".kugou.com")&&!host_allowed(host,hn,".kgimg.com"))return;
+    char tmp[1024];int tn=snprintf(tmp,sizeof(tmp),"https://%s",rest);
+    if(tn<=0||(size_t)tn>=sizeof(tmp))return;
     size_t o=0;
     for(const char *p=tmp;*p&&o+2<cap;){
         if(!strncmp(p,"{size}",6)){const char *rep="480";size_t rn=3;if(o+rn+1>=cap)break;memcpy(out+o,rep,rn);o+=rn;p+=6;}
@@ -865,7 +903,7 @@ struct resolved {
     long long size,duration_ms;
 };
 static int secure_audio_url(const char *src,char *out,size_t cap){
-    if(!src||!*src)return 0;
+    if(!src||!*src||!url_safe_text(src))return 0;
     const char *rest;
     if(!strncmp(src,"https://",8))rest=src+8;
     else if(!strncmp(src,"http://",7))rest=src+7;
@@ -873,11 +911,7 @@ static int secure_audio_url(const char *src,char *out,size_t cap){
     const char *slash=strchr(rest,'/');if(!slash)return 0;
     char host[160];size_t hn=(size_t)(slash-rest);if(!hn||hn>=sizeof(host))return 0;
     for(size_t i=0;i<hn;i++)host[i]=(char)tolower((unsigned char)rest[i]);host[hn]=0;
-    if(strchr(host,'@'))return 0;
-    /* Optional :port */
-    char *colon=strchr(host,':');if(colon){*colon=0;hn=strlen(host);}
-    size_t sn=strlen(".kugou.com");
-    if(hn<=sn||strcmp(host+hn-sn,".kugou.com"))return 0;
+    if(!host_allowed(host,hn,".kugou.com"))return 0;
     int n=snprintf(out,cap,"https://%s",rest);
     return n>0&&(size_t)n<cap;
 }
@@ -1068,7 +1102,7 @@ static int cmd_rank_songs(const char *arg){
     char *end;unsigned long rankid=strtoul(arg,&end,10);
     if(!*arg||(*end&&*end!=':')||rankid==0){err="invalid_playlist";return 0;}
     unsigned long offset=0;
-    if(*end==':'){const char *o=end+1;char *e2;offset=strtoul(o,&e2,10);if(*e2||offset>100000||offset%20)return 0;}
+    if(*end==':'){const char *o=end+1;char *e2;offset=strtoul(o,&e2,10);if(!*o||*e2||offset>100000||offset%20){err="invalid_offset";return 0;}}
     long page=(long)(offset/20+1);
     cJSON *body=cJSON_CreateObject();if(!body)return 0;
     cJSON_AddNumberToObject(body,"show_portrait_mv",1);cJSON_AddNumberToObject(body,"show_type_total",1);
@@ -1220,25 +1254,26 @@ static int cmd_login_poll(void){
     kv_num(&p,"plat",4);kv_num(&p,"appid",KG_APPID);kv_num(&p,"srcappid",KG_SRCAPPID);
     kv_set(&p,"qrcode",key);kv_set(&p,"dev",dev);
     struct sink s={.max=META_MAX};
-    int ok=kg_api("https://login-user.kugou.com","/v2/get_userinfo_qrcode","GET",&p,NULL,KG_SALT_WEB,NULL,NULL,NULL,&s,35);
+    int http_ok=kg_api("https://login-user.kugou.com","/v2/get_userinfo_qrcode","GET",&p,NULL,KG_SALT_WEB,NULL,NULL,NULL,&s,35);
     kv_free(&p);
-    if(!ok){free(s.data);return 0;}
+    if(!http_ok){free(s.data);return 0;}
     cJSON *j=parse_reply(&s);free(s.data);
     if(!j){err="login_request_failed";return 0;}
     cJSON *data=cJSON_GetObjectItemCaseSensitive(j,"data");
     int st=data?(int)jnum(data,"status"):-1;
+    int ok=0;
     if(st==4){
-        const char *token=js(data,"token");char uid[32]={0};
+        const char *token=js(data,"token");char uid[CLOUD_USERID_MAX+1]={0};
         jtext(cJSON_GetObjectItemCaseSensitive(data,"userid"),uid,sizeof(uid));
-        if(token&&*token&&uid[0]&&strtoul(uid,NULL,10)>0){
-            ok=private_write("token",token)&&private_write("userid",uid);
-            if(ok){private_remove("qr-key");puts("login\t803");}
-            else err="account_storage_failed";
+        if(valid_token(token)&&valid_userid(uid)){
+            if(private_write("token",token)&&private_write("userid",uid)){
+                private_remove("qr-key");puts("login\t803");ok=1;
+            }else err="account_storage_failed";
         }else err="login_request_failed";
     }else if(st==2||st==3){puts("login\t802");ok=1;}
     else if(st==0||st==-1||st==5||st==6){private_remove("qr-key");if(st==0)err="qr_expired";puts("login\t800");ok=1;}
     else if(st==1){puts("login\t801");ok=1;}
-    else {err="login_request_failed";}
+    else err="login_request_failed";
     cJSON_Delete(j);return ok;
 }
 static int cmd_logout(void){
@@ -1247,9 +1282,9 @@ static int cmd_logout(void){
 }
 static int cmd_account_profile(void){
     /* Emits exactly "account\t<uid>\t<nick>" because account_session.h keys off it. */
-    char token[128]={0},uid[32]={0};
-    if(!private_read("token",token,sizeof(token))||!token[0]||
-       !private_read("userid",uid,sizeof(uid))||strtoul(uid,NULL,10)==0){err="login_required";return 0;}
+    char token[CLOUD_TOKEN_MAX+1]={0},uid[CLOUD_USERID_MAX+1]={0};
+    if(!private_read("token",token,sizeof(token))||!valid_token(token)||
+       !private_read("userid",uid,sizeof(uid))||!valid_userid(uid)){err="login_required";return 0;}
     printf("account\t%s\t酷狗音乐用户\n",uid);
     return 1;
 }
@@ -1287,7 +1322,7 @@ static int cmd_like(const char *id,int add){
     puts(add?"liked":"unliked");return 1;
 }
 static int cmd_liked(const char *id){
-    if(!is_numeric_id(id))return 0;
+    if(!is_numeric_id(id)){err="invalid_song_id";return 0;}
     puts(likes_has(id)?"liked":"unliked");return 1;
 }
 static int cmd_favorites(const char *arg){
