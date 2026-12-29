@@ -4,7 +4,7 @@
 flowchart TD
   Boot[现有 Wampy 启动入口] --> Launcher[项目 launcher]
   Launcher --> Sony[Sony 原生界面 + 原创 QML]
-  Sony --> Cloud[网易云前端]
+  Sony --> Cloud[酷狗音乐前端]
   Cloud --> API[cloud-music 协议/登录/缓存]
   Cloud --> Player[cloud-player 音频服务]
   Sony --> Controller[wiliwili controller]

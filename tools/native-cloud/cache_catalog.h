@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT. NetEase only. The cache worker publishes one
+/* SPDX-License-Identifier: MIT. Cloud catalog only. The cache worker publishes one
  * immutable, length-indexed snapshot per scan. Keep records out of status,
  * which is serialized and parsed for every playback/UI heartbeat.
  *

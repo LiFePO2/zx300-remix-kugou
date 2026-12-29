@@ -665,7 +665,7 @@ Item {
     }
     MouseArea {objectName:"WaveFlip";anchors.fill:parent;onClicked:wave.flipped=!wave.flipped}
    }
-   Text {y:559;width:468;text:"轻点翻面  ·  仅统计本机网易云播放";color:wave.dim;font.family:wave.face;font.pixelSize:17;horizontalAlignment:Text.AlignHCenter}
+   Text {y:559;width:468;text:"轻点翻面  ·  仅统计本机酷狗音乐播放";color:wave.dim;font.family:wave.face;font.pixelSize:17;horizontalAlignment:Text.AlignHCenter}
   }
  }
 }

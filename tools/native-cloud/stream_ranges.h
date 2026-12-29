@@ -98,13 +98,13 @@ static inline int ranges_write(const char*path,const char*suffix,const void*data
 static inline int ranges_save(const char*path,const struct stream_ranges*m){return ranges_write(path,".ranges",m,sizeof(*m));}
 /* Missing map means an older sequential stream. Corrupt map must fail closed. */
 static inline int ranges_load(const char*path,uint64_t total,struct stream_ranges*m){
- char file[560];snprintf(file,sizeof(file),"%s.ranges",path);FILE*f=ranges_file(file,"rb");if(!f)return errno==ENOENT?0:-1;
+ char file[580];snprintf(file,sizeof(file),"%s.ranges",path);FILE*f=ranges_file(file,"rb");if(!f)return errno==ENOENT?0:-1;
  int ok=fread(m,1,sizeof(*m),f)==sizeof(*m)&&fgetc(f)==EOF;fclose(f);
  return ok&&m->magic==STREAM_RANGE_MAGIC&&m->total==total&&total>0&&total<=CLOUD_AUDIO_MAX?1:-1;
 }
 struct stream_demand {uint32_t magic,total,offset;};
 static inline uint64_t ranges_requested(const char*path,uint64_t total){
- char file[560];snprintf(file,sizeof(file),"%s.request",path);FILE*f=ranges_file(file,"rb");if(!f)return total;
+ char file[580];snprintf(file,sizeof(file),"%s.request",path);FILE*f=ranges_file(file,"rb");if(!f)return total;
  struct stream_demand d;int ok=fread(&d,1,sizeof(d),f)==sizeof(d)&&fgetc(f)==EOF;fclose(f);
  return ok&&d.magic==STREAM_RANGE_MAGIC&&d.total==total&&d.offset<total?d.offset:total;
 }

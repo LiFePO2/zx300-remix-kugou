@@ -77,10 +77,12 @@ Item {
    app.action("logout");s.kind="logout";s.message="";s.savedAccount=false;s.revision=3;app.consume(s);
    app.accountRetryAfter=0;app.consume(s);compare(app.account,"");compare(calls.join(","),"account,logout");
   }
-  function test_verification_is_not_treated_as_signed_in(){
+  function test_account_requires_account_line(){
    first=state("connected");app.openApp();app.account="旧账号";
-   var s=state("connected");s.revision=2;s.kind="account";s.result="login\t8821\n";app.consume(s);
-   compare(app.account,"");compare(app.loginState,8821);verify(!app.accountSaved);
+   var s=state("connected");s.revision=2;s.kind="account";s.result="login\t801\n";app.consume(s);
+   compare(app.account,"旧账号");
+   s.revision=3;s.kind="account";s.result="account\t123456\t酷狗音乐用户\n";app.consume(s);
+   compare(app.account,"酷狗音乐用户");verify(app.accountSaved);
   }
   function test_stale_selection_is_not_replayed_on_reopen(){
    first.kind="select-phone";first.autoConnect=false;app.openApp();compare(calls.length,0);

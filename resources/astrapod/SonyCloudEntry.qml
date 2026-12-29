@@ -8,7 +8,7 @@ Rectangle {
  property var nativeApp
  property var homeItem: null
  property string launchUrl:""
- property string message: nativeApp && nativeApp.opening ? "正在打开" : "网易云音乐"
+ property string message: nativeApp && nativeApp.opening ? "正在打开" : "酷狗音乐"
  x:250;y:4;width:115;height:100;z:90;color:hit.pressed?"#202020":"#000000"
  visible: homeItem!==null && homeItem.visible && nativeApp && !nativeApp.visible
  function refresh(){

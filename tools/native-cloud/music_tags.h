@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT. Normalize once, then use the same strings for
- * the filename, NetEase catalog and the Sony scanner. No PCM transcoding. */
+ * the filename, cloud catalog and the Sony scanner. No PCM transcoding. */
 #ifndef ZX_MUSIC_TAGS_H
 #define ZX_MUSIC_TAGS_H
 #include <stdint.h>
@@ -196,7 +196,7 @@ static bool tag_flac(int in,int out,unsigned bytes,const struct song_tags *t){
     if(bytes<=42||!tag_read(in,0,first,42)||memcmp(first,"fLaC",4)||
        (first[4]&127)||first[5]||first[6]||first[7]!=34)return false;
     bool last=!!(first[4]&128);first[4]=0;
-    const char *keys[]={"NETEASE_ID","TITLE","ARTIST","ALBUM","ALBUMARTIST","TRACKNUMBER","DISCNUMBER"};
+    const char *keys[]={"KUGOU_ID","TITLE","ARTIST","ALBUM","ALBUMARTIST","TRACKNUMBER","DISCNUMBER"};
     const char *values[]={t->id,t->title,t->artist,t->album,t->album_artist,t->track,t->disc};
     unsigned used=23,count=0;
     tag_le(data+4,11);memcpy(data+8,"ZX300 Remix",11);

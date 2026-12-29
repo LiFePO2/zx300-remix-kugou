@@ -1,6 +1,6 @@
 #define main previous_test_main
 /* Run in a fresh temp directory with the same tagged library layout as
- * shipping NetEase. Only the legacy-import fixture uses a private .mp3. */
+ * shipping cloud catalog. Only the legacy-import fixture uses a private .mp3. */
 #define NROOT "./session"
 #define NCACHE NROOT "/audio"
 #define NETEASE_MUSIC_ROOT "./MUSIC"

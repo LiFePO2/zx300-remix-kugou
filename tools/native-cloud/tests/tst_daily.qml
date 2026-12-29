@@ -37,7 +37,7 @@ Item {
   function test_home_only_fetches_on_tap(){
    compare(calls.length,0);
    var entry=item("CloudDailyEntry");verify(entry.mapToItem(app,0,entry.height).y<=658);
-   tap("CloudDailyEntry");compare(app.pageTitle,"每日推荐");compare(app.listing,"daily");
+   tap("CloudDailyEntry");compare(app.pageTitle,"新歌速递");compare(app.listing,"daily");
    compare(calls[0].command,"daily");compare(calls[0].arg,"0");compare(app.dailyRequest,0);
    app.openDaily(0);compare(calls.length,1);
    reply("page\t0\t2\n101\t212000\t第一首\t甲\n102\t145000\t第二首\t乙\n");
@@ -48,33 +48,32 @@ Item {
    app.back();wait(230);compare(app.rows.length,2);tap("CloudTrackRow1");
    compare(calls[2].index,1);compare(calls[2].queue[1].id,"102");
   }
-  function test_offline_and_login(){
+  function test_offline_and_anonymous(){
    var s=state();s.network="disconnected";app.sessionData=s;
    tap("CloudDailyEntry");compare(app.page,"connection");compare(calls.length,0);
    app.back();wait(220);s=state();s.clockNeedsSync=true;app.sessionData=s;
    tap("CloudDailyEntry");compare(app.page,"home");compare(calls.length,0);
    s=state();s.savedAccount=false;app.sessionData=s;
-   tap("CloudDailyEntry");compare(app.page,"login");compare(calls.length,1);compare(calls[0].command,"login");
+   tap("CloudDailyEntry");compare(app.pageTitle,"新歌速递");compare(calls.length,1);compare(calls[0].command,"daily");
   }
-  function test_expired_session(){
+  function test_expired_session_still_browses(){
    var s=state();s.accountExpired=true;app.sessionData=s;
-   tap("CloudDailyEntry");compare(calls[0].command,"login");compare(app.page,"login");
+   tap("CloudDailyEntry");compare(calls[0].command,"daily");compare(app.pageTitle,"新歌速递");
   }
-  function test_verification_and_superseded_request(){
-   app.loginState=8821;tap("CloudDailyEntry");
-   compare(app.page,"login");compare(app.loginState,8821);compare(calls.length,0);
-   app.back();app.loginState=0;wait(220);tap("CloudDailyEntry");
+  function test_superseded_request(){
+   tap("CloudDailyEntry");compare(calls.length,1);compare(calls[0].command,"daily");
    var s=state();s.revision=2;s.kind="account";s.result="account\t1\t测试\n";
    app.consume(s);wait(220);compare(app.dailyRequest,-1);
    tap("CloudDailyRetry");compare(calls.length,2);
    reply("page\t20\t21\n999\t50000\t旧结果\t甲\n");
    compare(app.rows.length,0);compare(app.offset,0);compare(app.dailyRequest,-1);
   }
+
   function test_empty_and_error_retry(){
    tap("CloudDailyEntry");reply("page\t0\t0\n");
-   compare(item("CloudDailyStatus").text,"今天暂无推荐歌曲");
+   compare(item("CloudDailyStatus").text,"今天暂无新歌");
    code=409;tap("CloudDailyRetry");compare(app.dailyRequest,-1);verify(app.notice.length>0);
-   code=202;tap("CloudDailyRetry");reply("","每日推荐暂时不可用，请稍后重试");
+   code=202;tap("CloudDailyRetry");reply("","新歌速递暂时不可用，请稍后重试");
    compare(app.rows.length,0);compare(app.dailyRequest,-1);
    tap("CloudDailyRetry");reply("page\t0\t1\n33\t123000\t今日\t歌手\n");
    compare(app.history.length,1);compare(app.rows[0].id,"33");
