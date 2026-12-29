@@ -42,7 +42,7 @@ static bool account_token_file(const char *path,char *out,size_t cap,bool numeri
 #endif
     if(!regular){close(fd);return false;}
     ssize_t n=read(fd,out,cap-1);
-    if(n<=0||(size_t)n>=cap-1){close(fd);out[0]=0;return false;}
+    if(n<=0){close(fd);out[0]=0;return false;}
     char extra;ssize_t more=read(fd,&extra,1);close(fd);
     if(more>0){out[0]=0;return false;}
     out[n]=0;

@@ -1263,7 +1263,7 @@ static int cmd_login_poll(void){
     int st=data?(int)jnum(data,"status"):-1;
     int ok=0;
     if(st==4){
-        const char *token=js(data,"token");char uid[CLOUD_USERID_MAX+1]={0};
+        const char *token=js(data,"token");char uid[128]={0};
         jtext(cJSON_GetObjectItemCaseSensitive(data,"userid"),uid,sizeof(uid));
         if(valid_token(token)&&valid_userid(uid)){
             if(private_write("token",token)&&private_write("userid",uid)){
