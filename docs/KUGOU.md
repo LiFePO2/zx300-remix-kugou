@@ -29,7 +29,8 @@
   （AES-128-CBC(设备 JSON)，密钥为随机 6 字符 `aes` 的 md5 前 16/后 16 位；`p` 为 RSA-PKCS1 v1.5 的
   `{"aes","uid","token"}`）。未注册 dfid 的登录 token 在取链时会被风控拒绝。
 - 扫码成功后 `token` 与 `userid` 分别写入私有文件（0600）；`native_open_account` 只接受属主为当前用户、
-  组/其他无权限、非空的普通文件；`userid` 必须全数字。`logout` 仅删除本机文件。
+  组/其他无权限、非空的普通文件；`userid` 必须全数字。worker 与 native 服务的上限一致：token 不超过 255 字节
+  且为可见 ASCII，userid 不超过 31 位且含非零数字；超长文件或非法值按未登录处理。`logout` 仅删除本机文件。
 - 所有出网为第一方 HTTPS（`gateway.kugou.com`、`trackercdn.kugou.com`、`login-user.kugou.com`、
   `userservice.kugou.com`、`lyrics.kugou.com`、`*.kugou.com` CDN 与 `imge.kugou.com`）；不经过第三方解析/代理。
 - 未实现原网易的易盾二次验证（`verify` 命令返回 `verification_not_required`，QML 不再有 8821 分支）。
@@ -71,12 +72,15 @@
 ## 已验证与未验证
 
 **主机实测（2026-12-29，Windows，真实酷狗接口）**：签名搜索（含中文）、新歌速递分页、榜单列表/榜单歌曲、
-128k/320k/FLAC 取链与整曲缓存（MD5 与 FileHash 一致）、流式播放（state/公告/最终 MD5）、歌词 LRC、封面下载、
+128k/320k/FLAC 三档取链、三档整曲缓存与 MD5 对账（均与 FileHash 一致）、流式播放（state/公告/最终 MD5）、歌词 LRC、封面下载、
 `source-info`、二维码出码与轮询（status=1）、本机 like/unlike/favorites、付费曲目匿名拒绝、无效 id 拒绝。
 
-**需要在设备/Linux ARM 环境补做**：ARM 交叉编译与链接（`tools/build_cloud_music.sh`、`scripts/build_first_install_native.sh`）、
-`installer/tests`、native/QML 测试（本次环境无 Qt、无 Linux `cc`，未执行；仅更新了 `tst_daily.qml`、
-`tst_quality.qml` 与 `test_account_session.c`），以及实机部署验收。
+**ARM 编译检查（静态）**：在 armv7 hard-float / glibc 2.23 目标下以 LLVM clang 18 将 `cloud_music.c`、
+`zx300_launcher.c`（含 service.h）编译为目标文件（`-c`，未链接，`-Werror` 通过）；相关 native 测试源码语法检查通过。
+
+**需要在设备/Linux ARM 环境补做**：ARM 交叉链接（`tools/build_cloud_music.sh`、`scripts/build_first_install_native.sh` 的实际链接产物）、
+`installer/tests`、native/QML 测试（本机无 Qt、无 Linux `cc`，未运行；仅更新了 `tst_daily.qml`、
+`tst_quality.qml`、`tst_session.qml` 与 `test_account_session.c`），以及实机部署验收。
 
 **未实测的酷狗能力**：真实账号扫码后的付费歌曲取链与会员音质、`token` 失效/刷新、风控 20028、长期稳定性。
 

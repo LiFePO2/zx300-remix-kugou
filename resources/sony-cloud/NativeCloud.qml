@@ -122,7 +122,14 @@ Rectangle {
   {id:"lossless",name:"无损音质",detail:"FLAC"},
   {id:"hires",name:"Hi-Res 音质",detail:"最高规格以歌曲返回为准"}
  ]
- function qualityName(id){for(var i=0;i<qualityOptions.length;i++)if(qualityOptions[i].id===id)return qualityOptions[i].name;return id==="unknown"?"未提供音质等级":"默认音质";}
+ function qualityName(id){
+  if(id==="jyeffect")return "高清环绕声";
+  if(id==="sky")return "沉浸环绕声";
+  if(id==="jymaster")return "超清母带";
+  if(id==="vivid")return "臻音全景声";
+  for(var i=0;i<qualityOptions.length;i++)if(qualityOptions[i].id===id)return qualityOptions[i].name;
+  return id==="unknown"?"未提供音质等级":"默认音质";
+ }
  function chooseQuality(id){
   if(pending||requestedQuality)return;
   var valid=false;for(var i=0;i<qualityOptions.length;i++)if(qualityOptions[i].id===id)valid=true;if(!valid)return;

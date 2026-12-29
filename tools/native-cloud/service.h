@@ -24,15 +24,13 @@
 static struct account_session cloud_login;
 static bool restore_blocked;
 static void native_open_account(void){
- /* Once per open, never on the polling or audio paths. Do not promote the
-  * saved hint to a verified account or clear an earlier server rejection. */
- /* Kugou: the worker writes token and userid as separate owner-only files. */
- char token[256],uid[32];
+ /* Once per open, never on the polling or audio paths. A missing or invalid
+  * token/userid pair is not a saved login; an earlier server rejection stays
+  * until a new successful account response. */
+ char token[ACCOUNT_TOKEN_MAX+1],uid[ACCOUNT_USERID_MAX+1];
  bool saved=account_token_file("/data/rockbox-zx300/cloud-account/token",token,sizeof(token),false)&&
             account_token_file("/data/rockbox-zx300/cloud-account/userid",uid,sizeof(uid),true);
- if(saved){cloud_login.saved=true;return;}
- struct stat st;
- if(lstat("/data/rockbox-zx300/cloud-account/token",&st)&&errno==ENOENT)cloud_login.saved=false;
+ cloud_login.saved=saved;
 }
 #include "playback_service.h"
 #include "cache_delete.h"

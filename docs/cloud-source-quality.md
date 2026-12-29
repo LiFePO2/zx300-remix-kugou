@@ -24,7 +24,7 @@ MP3 与 FLAC 均支持渐进播放。FLAC 在首段约 64 KiB 到达后解析格
 
 FLAC 以 32 位 PCM 解码，支持单声道至 8 声道、8–192 kHz。有线输出使用原采样率及 S32 PCM 容器保留 24 位精度，前提是硬件接受该格式。多声道混合为双声道；蓝牙输出转换为 48 kHz/16 bit，再经过现有蓝牙链路。环绕声级别作为音源请求支持，不承诺全景声渲染或蓝牙无损输出。
 
-请求协议改写自 [Suxiaoqinx/Netease_url](https://github.com/Suxiaoqinx/Netease_url/blob/9a2df50ca2a6fade8e248ed0a62efbc1dd0f5fe5/music_api.py)，MIT 许可保留于 `tools/pan/NETEASE_URL_LICENSE`。在现有设备端 curl/mbedTLS 内实现 EAPI AES/MD5 封装，`sky` 使用 `immerseType=c51`，直接连接网易云，不部署第三方账号代理。账号与设备资料不上传其他服务。
+换源前该协议曾改写自 [Suxiaoqinx/Netease_url](https://github.com/Suxiaoqinx/Netease_url/blob/9a2df50ca2a6fade8e248ed0a62efbc1dd0f5fe5/music_api.py)；原网易 worker 与 `tools/pan/NETEASE_URL_LICENSE` 已在换源时移除。当前酷狗协议为独立 C 实现（见 [酷狗换源说明](KUGOU.md)），直接连接酷狗第一方接口，不部署第三方账号代理。账号与设备资料不上传其他服务。
 
 FLAC 解码使用 [dr_flac](https://github.com/mackron/dr_libs/blob/dfbebc36e7a17a0f9511798c1bd77d96f0e74413/dr_flac.h)，原样保留 MIT-0 许可，SHA-256 `bd569c910a7c465e481fd50af84e2871e81e2154e30ac510d98f953cc0d5a546`。
 
