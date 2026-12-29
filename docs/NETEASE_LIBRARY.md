@@ -1,3 +1,5 @@
+> 说明：本文描述换源前网易云的曲库保存规则；换源后保存目录为 `MUSIC/Kugou/`、标签为 `KUGOU_ID`，规则与流程相同，详见 [酷狗换源说明](KUGOU.md)。
+
 # 网易云的作者页和 Sony 音乐库
 
 本说明对应当前源码。更新时需要配套使用同一次构建的 `launcher`、`network/cloud-player` 和 `sony-cloud-body.js`。旧版解码器无法解析新的曲库索引。

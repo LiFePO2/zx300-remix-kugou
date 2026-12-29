@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT. NetEase companion files. The audio publisher
+/* SPDX-License-Identifier: MIT. Cloud companion files. The audio publisher
  * never waits for HTTP or holds its library lock while fetching artwork/LRC. */
 enum media_part { MEDIA_ART=1, MEDIA_LRC=2 };
 enum media_owner { MEDIA_PLAY=1, MEDIA_BATCH=2 };

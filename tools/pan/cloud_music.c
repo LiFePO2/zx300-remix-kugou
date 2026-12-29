@@ -41,6 +41,12 @@ static int cloud_fsync(int fd){return _commit(fd);}
 #define geteuid() ((uid_t)0)
 static int cloud_mkdir(const char *p,int mode){(void)mode;return _mkdir(p);}
 #define mkdir(p,m) cloud_mkdir((p),(m))
+/* Windows CRT rename() does not replace an existing destination. The POSIX
+ * targets (ZX300 Linux) do; only host builds need the replace semantics. */
+static int cloud_rename(const char *oldpath,const char *newpath){
+    return MoveFileExA(oldpath,newpath,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)?0:-1;
+}
+#define rename(a,b) cloud_rename((a),(b))
 #endif
 #include <curl/curl.h>
 #include "cJSON.h"
@@ -406,7 +412,7 @@ static int publish_stream(size_t available,int status){
         }
         stream_ready_at=tag+65536;
     }
-    char tmp[280];snprintf(tmp,sizeof(tmp),"%s.next",stream_state);
+    char tmp[620];snprintf(tmp,sizeof(tmp),"%s.next",stream_state);
     FILE *f=fopen(tmp,"w");if(!f)return 0;
     int ok=fprintf(f,"%zu %zu %d\n",available,stream_total,status)>0;
     if(fclose(f))ok=0;
@@ -706,7 +712,7 @@ static void normalize_cover(const char *src,char *out,size_t cap){
     out[o]=0;
 }
 static void meta_set_hash(struct song_info *si,const char *s,char *dst,size_t cap){
-    if(is_hex32(s))lower_copy(dst,cap,s);else dst[0]=0;
+    (void)si;if(is_hex32(s))lower_copy(dst,cap,s);else dst[0]=0;
 }
 static const cJSON *first_obj(const cJSON *arr){return cJSON_IsArray(arr)?cJSON_GetArrayItem(arr,0):NULL;}
 static void fill_from_search(const cJSON *s,struct song_info *si){
@@ -1026,7 +1032,7 @@ static int cmd_daily(const char *arg){
     if(jnum(j,"error_code")!=0||!cJSON_IsArray(cJSON_GetObjectItemCaseSensitive(j,"data"))){err="daily_request_failed";cJSON_Delete(j);return 0;}
     long total=(long)jnum(j,"total");cJSON *data=cJSON_GetObjectItemCaseSensitive(j,"data");
     int count=cJSON_GetArraySize(data);if(count>20)count=20;
-    printf("page\t%lu\t%ld\n",offset,total>0?total:offset+(unsigned long)count);
+    printf("page\t%lu\t%ld\n",offset,total>0?total:(long)offset+count);
     print_song_rows(data,fill_from_newsong);
     cJSON_Delete(j);return 1;
 }
@@ -1082,7 +1088,7 @@ static int cmd_rank_songs(const char *arg){
     if(!cJSON_IsArray(list)){err="chart_request_failed";cJSON_Delete(j);return 0;}
     long total=(long)jnum(data,"total");if(total<=0)total=(long)jnum(j,"total");
     int count=cJSON_GetArraySize(list);if(count>20)count=20;
-    printf("page\t%lu\t%ld\n",offset,total>0?total:offset+(unsigned long)count);
+    printf("page\t%lu\t%ld\n",offset,total>0?total:(long)offset+count);
     print_song_rows(list,fill_from_rank);
     cJSON_Delete(j);return 1;
 }
@@ -1172,7 +1178,9 @@ static int cmd_art(const char *id){
     int ok=fetch(si.cover,&s,20);
     request_headers=old_headers;request_user_agent=old_ua;request_referer=old_ref;
     size_t stored=0;
-    ok=ok&&!fflush(f)&&artwork_info(out,&stored,NULL)&&stored==s.size;
+    int flushed=fflush(f);
+    int valid=ok&&!flushed?artwork_info(out,&stored,NULL):0;
+    ok=ok&&!flushed&&valid&&stored==s.size;
     if(fclose(f))ok=0;
     if(ok&&rename(tmp,path))ok=0;
     if(!ok)unlink(tmp);
@@ -1307,7 +1315,7 @@ static int write_quality_meta(const char *path,const char *requested,const struc
     if(br>0)cJSON_AddNumberToObject(j,"br",(double)br);
     cJSON_AddNumberToObject(j,"size",(double)r->size);
     char *data=cJSON_PrintUnformatted(j);cJSON_Delete(j);if(!data)return 0;
-    char meta[560];snprintf(meta,sizeof(meta),"%s.quality",path);
+    char meta[600];snprintf(meta,sizeof(meta),"%s.quality",path);
     int fd=open(meta,O_WRONLY|O_CREAT|O_TRUNC|O_NOFOLLOW,0600);
     int ok=fd>=0&&write(fd,data,strlen(data))==(ssize_t)strlen(data);
     if(fd>=0){if(fsync(fd))ok=0;if(close(fd))ok=0;}
@@ -1406,7 +1414,28 @@ static int emit_json(cJSON *j){
 /* ------------------------------------------------------------------ */
 /* Main                                                                */
 /* ------------------------------------------------------------------ */
+#ifdef _WIN32
+/* Host builds receive argv in the ANSI code page; Kugou expects UTF-8.
+ * The device build is UTF-8 natively and never compiles this helper. */
+static void win_args_to_utf8(int argc,char **argv){
+    for(int i=1;i<argc;i++){
+        int wn=MultiByteToWideChar(CP_ACP,0,argv[i],-1,NULL,0);
+        if(wn<=0)continue;
+        wchar_t *w=malloc((size_t)wn*sizeof(wchar_t));if(!w)continue;
+        MultiByteToWideChar(CP_ACP,0,argv[i],-1,w,wn);
+        int un=WideCharToMultiByte(CP_UTF8,0,w,-1,NULL,0,NULL,NULL);
+        char *u=un>0?malloc((size_t)un):NULL;
+        if(u&&WideCharToMultiByte(CP_UTF8,0,w,-1,u,un,NULL,NULL)>0)argv[i]=u;
+        free(w);
+    }
+}
+#endif
 int main(int argc,char **argv){
+#ifdef _WIN32
+    /* Host-only: keep open()/fdopen() byte-exact like the Linux device. */
+    _set_fmode(_O_BINARY);
+    win_args_to_utf8(argc,argv);
+#endif
     if(argc==3&&!strncmp(argv[1],"ui-",3)){ui_mode=1;argv[1]+=3;}
     stream_mode=argc==3&&!strcmp(argv[1],"stream");
 #ifndef CLOUD_HOST_TEST

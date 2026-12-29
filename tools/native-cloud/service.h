@@ -26,13 +26,13 @@ static bool restore_blocked;
 static void native_open_account(void){
  /* Once per open, never on the polling or audio paths. Do not promote the
   * saved hint to a verified account or clear an earlier server rejection. */
- int fd=open("/data/rockbox-zx300/cloud-account/cookies.txt",O_RDONLY|O_NONBLOCK|O_NOFOLLOW|O_CLOEXEC);
- if(fd<0){if(errno==ENOENT)cloud_login.saved=false;return;}
+ /* Kugou: the worker writes token and userid as separate owner-only files. */
+ char token[256],uid[32];
+ bool saved=account_token_file("/data/rockbox-zx300/cloud-account/token",token,sizeof(token),false)&&
+            account_token_file("/data/rockbox-zx300/cloud-account/userid",uid,sizeof(uid),true);
+ if(saved){cloud_login.saved=true;return;}
  struct stat st;
- if(fstat(fd,&st)||!S_ISREG(st.st_mode)||st.st_uid!=geteuid()||(st.st_mode&077)){close(fd);return;}
- FILE *fp=fdopen(fd,"r");if(!fp){close(fd);return;}
- bool saved=account_cookie_present(fp);if(!ferror(fp))cloud_login.saved=saved;
- fclose(fp);
+ if(lstat("/data/rockbox-zx300/cloud-account/token",&st)&&errno==ENOENT)cloud_login.saved=false;
 }
 #include "playback_service.h"
 #include "cache_delete.h"

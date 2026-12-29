@@ -1,0 +1,87 @@
+# 酷狗音乐换源说明
+
+本仓库把原「网易云音乐」入口的云端音源替换为**酷狗音乐**。界面仍保留 Sony 原生外壳，协议层集中在
+`tools/pan/cloud_music.c`（编译为设备上的 `network/cloud-music` worker），由 `tools/native-cloud/service.h`
+通过同一组 `ui-*` 命令调用。播放器、缓存、预取、歌词滚动、封面、音频输出（3.5 mm / 4.4 mm / Sony 蓝牙 /
+热点 + 蓝牙）没有改动。
+
+其余文档（`cloud-source-quality.md`、`NETEASE_LIBRARY.md`、`CHINESE_INPUT_AND_LYRICS.md` 等）记录的是换源前的
+网易云实现；音质/缓存/歌词的通用行为仍适用，差异以下文为准。
+
+## 功能对照
+
+| 原网易云入口 | 酷狗换源后 |
+| --- | --- |
+| 每日推荐 | **新歌速递**（`newsong_publish`，匿名可用，按 `page` 20 首分页；`ui-daily OFFSET` 仍输出 `page→行`） |
+| 我的歌单 | **热门榜单**（`playlists` 返回酷狗榜单列表，`playlist RANKID:OFFSET` 返回该榜单歌曲；TOP500=8888） |
+| 喜欢的歌曲 / 红心 | **本机收藏**：`like`/`unlike` 写入 `ACCOUNT/likes`，不写酷狗云端；`favorites` 按 20 首分页读本地元数据 |
+| 发现歌曲 / 搜索 | 酷狗签名搜索（`v2/search/song`，20 首/页，保留 `id  duration_ms  name  artist` 行格式） |
+| 二维码登录 | 酷狗 App 扫码：`login` 输出 `qr https://h5.kugou.com/apps/loginQRCode/html/index.html?qrcode=<key>`；`login-poll` 将酷狗状态映射为 801 等待 / 802 已扫待确认 / 803 成功 / 800 过期 |
+| 账号资料 | `account` 只读取本机已保存的 `token`+`userid`，返回 `account  <uid>  酷狗音乐用户`；不会把令牌发给第三方 |
+| 歌词 | `lyrics.kugou.com` 搜索按歌名/歌手/时长/hash 匹配候选，下载 `fmt=lrc` 的 base64 内容，去掉 BOM 后写入 `<id>.lrc` |
+| 专辑封面 | 元数据里的 `imge.kugou.com` 封面统一换 HTTPS，`{size}` 替换为 480，校验 JPEG/PNG 后写入 `<id>.jpg` |
+| 音源与音质 | 默认/标准→128k MP3，极高→320k MP3，无损→FLAC，Hi-Res→`high`（无 ResFileHash 时逐级回退，页面显示服务实际返回的等级/格式/码率） |
+
+## 账号与安全
+
+- 设备身份保存在 `/data/rockbox-zx300/cloud-account/`：`guid`（32 位 hex）、`dev`、`dfid`。
+- `login` 前先向酷狗 `userservice.kugou.com/risk/v3/r_register_dev` 注册设备换取 `dfid`
+  （AES-128-CBC(设备 JSON)，密钥为随机 6 字符 `aes` 的 md5 前 16/后 16 位；`p` 为 RSA-PKCS1 v1.5 的
+  `{"aes","uid","token"}`）。未注册 dfid 的登录 token 在取链时会被风控拒绝。
+- 扫码成功后 `token` 与 `userid` 分别写入私有文件（0600）；`native_open_account` 只接受属主为当前用户、
+  组/其他无权限、非空的普通文件；`userid` 必须全数字。`logout` 仅删除本机文件。
+- 所有出网为第一方 HTTPS（`gateway.kugou.com`、`trackercdn.kugou.com`、`login-user.kugou.com`、
+  `userservice.kugou.com`、`lyrics.kugou.com`、`*.kugou.com` CDN 与 `imge.kugou.com`）；不经过第三方解析/代理。
+- 未实现原网易的易盾二次验证（`verify` 命令返回 `verification_not_required`，QML 不再有 8821 分支）。
+
+## 音质与取链
+
+- 请求 `/v5/url`（`x-router: trackercdn.kugou.com`）时按顺序尝试：
+  Hi-Res→`high`（ResFileHash）、无损→`flac`（SQFileHash）、极高→`320`（HQFileHash）、默认/标准→`128`（FileHash）。
+  最高档不可用时自动降到下一档，`source-info` 显示实际返回的 `level/format/br/size`。
+- 取链参数 `key = md5(hash + "57ae12eb6890223e355ccfcb74edf70d" + appid(1005) + mid + userid)`，
+  请求带 Android 签名与设备请求头。
+- 免费歌曲匿名即可取得 MP3/FLAC 直链；付费/会员曲目匿名返回 `status=2, priv_status=0`，worker 报告
+  `song_not_available`，界面提示「该歌曲暂无可用音源或需要相应播放权限」。登录后 worker 自动携带
+  `token`+`userid` 重试同一接口（实际音质取决于账号权限）。
+- 下载前强制把 CDN 链接改为 HTTPS 并校验主机名以 `.kugou.com` 结尾；其他主机名报 `unexpected_audio_host`。
+- 完整性：酷狗 `FileHash` 即文件 MD5，下载完成（或边下边播）后按原有机制计算 MD5 校验，一致才提交缓存；
+  流式播放仍先验证后发布 `/CloudMusic/stream-<id>-<pid>.mp3`。
+
+## 缓存与已保存音乐
+
+- 私有缓存：`/contents/.astrapod-zx300/cloud/<id>.json`、`<id>.jpg`、`<id>.lrc`、`<id>.mp3`、`<id>.md5`。
+  `id` 是酷狗 `album_audio_id`（1–18 位数字，跨搜索/榜单/新歌稳定）。
+- `<id>.json` 保留 `name`/`artist`/`artists`/`ar`/`al`/`duration`/`dt` 等字段，并新增 `source:"kugou"`、
+  `cover` 与 `kg`（各档 hash、`album_id`、`album_audio_id`、`privilege`、`pay_type`）。
+- 校验通过的完整歌曲按原逻辑写入 `MUSIC/Kugou/` 并在 ID3v2.4 `PRIV` / FLAC comment 写入 `KUGOU_ID=<id>`
+  （原 `NETEASE_ID` 改为 `KUGOU_ID`；文件扩展名仍按 MP3/FLAC 判断）。
+- 离线、Sony 蓝牙仅缓存模式、清除临时缓存、删除已缓存歌曲等行为不变。
+
+## 构建
+
+- 设备 ARM 构建：`tools/build_cloud_music.sh` 与 `scripts/build_first_install_native.sh` 仍把
+  `tools/pan/cloud_music.c` 编译为 `network/cloud-music`；C11 + `-Werror -Wno-misleading-indentation`。
+  `build_cloud_music.sh` 不再生成网易验证页面头文件。
+- 主机（Windows MinGW UCRT64 可用）：`-DCLOUD_HOST_TEST` 并提供 `ROOT`/`CACHE`/`ACCOUNT`
+  运行目录（`ROOT/ca.pem` 为 CA 根证书）。主机版对 `_WIN32` 做了 `rename`/`mkdir`/UTF-8 argv/二进制 fd 兼容，
+  这些 shim 不影响设备 Linux 构建。
+- 依赖：curl、mbedTLS 3.x（MD5/AES/RSA/base64/CTR_DRBG）、cJSON。`libcurl` 须支持 HTTPS 与 Range。
+
+## 已验证与未验证
+
+**主机实测（2026-12-29，Windows，真实酷狗接口）**：签名搜索（含中文）、新歌速递分页、榜单列表/榜单歌曲、
+128k/320k/FLAC 取链与整曲缓存（MD5 与 FileHash 一致）、流式播放（state/公告/最终 MD5）、歌词 LRC、封面下载、
+`source-info`、二维码出码与轮询（status=1）、本机 like/unlike/favorites、付费曲目匿名拒绝、无效 id 拒绝。
+
+**需要在设备/Linux ARM 环境补做**：ARM 交叉编译与链接（`tools/build_cloud_music.sh`、`scripts/build_first_install_native.sh`）、
+`installer/tests`、native/QML 测试（本次环境无 Qt、无 Linux `cc`，未执行；仅更新了 `tst_daily.qml`、
+`tst_quality.qml` 与 `test_account_session.c`），以及实机部署验收。
+
+**未实测的酷狗能力**：真实账号扫码后的付费歌曲取链与会员音质、`token` 失效/刷新、风控 20028、长期稳定性。
+
+## 参考
+
+- [MakcRe/KuGouMusicApi](https://github.com/MakcRe/KuGouMusicApi)：签名、设备注册、取链与二维码协议
+- [guohuiyuan/music-lib](https://github.com/guohuiyuan/music-lib)：酷狗登录/取链/歌词实现对照
+- 本项目 worker 为独立 C 实现（mbedTLS/curl），未打包以上项目的运行时代码。

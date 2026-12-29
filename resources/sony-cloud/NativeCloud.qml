@@ -16,7 +16,7 @@ Rectangle {
  property bool sonyAudioReserved:false
  property var sessionData: ({player:{volume:31},queue:[]})
  property string page: "home"
- property string pageTitle: "网易云音乐"
+ property string pageTitle: "酷狗音乐"
  
  property int tab: 0
  property var history: []
@@ -88,9 +88,9 @@ Rectangle {
  property string listing: ""
  property string playlistId: ""
  property string account: ""
- property bool accountSaved:sessionData.savedAccount===true&&!sessionData.accountExpired&&loginState!==8821
- property string accountLabel:account||(accountSaved?"登录信息已保存":loginState===8821?"请继续完成安全验证":sessionData.accountExpired?"登录已失效，请重新登录":"登录网易云音乐")
- property string accountHint:account?"账号已保存在播放器":accountSaved?(networkConnected&&!clockNeedsSync?"等待账号验证":"联网后自动验证"):"同步收藏和歌单"
+ property bool accountSaved:sessionData.savedAccount===true&&!sessionData.accountExpired
+ property string accountLabel:account||(accountSaved?"登录信息已保存":sessionData.accountExpired?"登录已失效，请重新登录":"登录酷狗音乐")
+ property string accountHint:account?"账号已保存在播放器":accountSaved?(networkConnected&&!clockNeedsSync?"等待账号验证":"联网后自动验证"):"扫码登录可播放付费歌曲"
  property bool firstStatus:false
  property bool restorePending:false
  property int restoreAttempts:0
@@ -120,11 +120,7 @@ Rectangle {
   {id:"standard",name:"标准音质",detail:"128 kbps"},
   {id:"exhigh",name:"极高音质",detail:"320 kbps"},
   {id:"lossless",name:"无损音质",detail:"FLAC"},
-  {id:"hires",name:"Hi-Res 音质",detail:"最高规格以歌曲返回为准 · 24 bit / 96 kHz"},
-  {id:"jyeffect",name:"高清环绕声",detail:"jyeffect"},
-  {id:"sky",name:"沉浸环绕声",detail:"sky"},
-  {id:"jymaster",name:"超清母带",detail:"jymaster"},
-  {id:"vivid",name:"臻音全景声",detail:"vivid"}
+  {id:"hires",name:"Hi-Res 音质",detail:"最高规格以歌曲返回为准"}
  ]
  function qualityName(id){for(var i=0;i<qualityOptions.length;i++)if(qualityOptions[i].id===id)return qualityOptions[i].name;return id==="unknown"?"未提供音质等级":"默认音质";}
  function chooseQuality(id){
@@ -147,11 +143,7 @@ Rectangle {
    standard:{label:"标准音质",ink:"#c9ccd1",tier:0},
    exhigh:{label:"极高音质",ink:"#a9c9ef",tier:1},
    lossless:{label:"无损音质",ink:"#a8d9c5",tier:2},
-   hires:{label:"Hi-Res",ink:"#f0d49d",tier:3},
-   jyeffect:{label:"高清环绕声",ink:"#edbca5",tier:4},
-   sky:{label:"沉浸环绕声",ink:"#c9b8ed",tier:5},
-   jymaster:{label:"超清母带",ink:"#efb96f",tier:6},
-   vivid:{label:"臻音全景声",ink:"#efc0d5",tier:7}
+   hires:{label:"Hi-Res",ink:"#f0d49d",tier:3}
   })
  function sourceBadgeStyle(quality){
   var q=quality===undefined?(sessionData.sourceQuality||{}):(quality||{}),level=q.level;
@@ -206,7 +198,7 @@ Rectangle {
  // A saved peer name is not evidence of a live PAN connection.
  property bool networkConnected:sessionData.network==="connected"
  property bool clockNeedsSync:sessionData.clockNeedsSync===true
- readonly property string clockHint:"请在 Sony 设置中校准日期和时间，再打开网易云音乐。无需重新配对手机。"
+ readonly property string clockHint:"请在 Sony 设置中校准日期和时间，再打开酷狗音乐。无需重新配对手机。"
  // POST acceptance precedes the first busy poll. Reserve the phone controls
  // until the daemon publishes the corresponding completion revision.
  property string phoneJob:""
@@ -263,9 +255,8 @@ Rectangle {
   action("forget-phone",target.peer,{confirm:true});
  }
  property var aboutProjects:[
-  {name:"Netease_url",repo:"Suxiaoqinx/Netease_url",role:"音源与音质请求参考"},
-  {name:"NeteaseCloudMusicAPI",repo:"HyPlayer/NeteaseCloudMusicAPI",role:"每日推荐歌曲接口参考"},
-  {name:"mygo-music-netease",repo:"sogud/mygo-music-netease",role:"每日推荐列表与登录状态参考"},
+  {name:"KuGouMusicApi",repo:"MakcRe/KuGouMusicApi",role:"酷狗协议与签名参考"},
+  {name:"music-lib",repo:"guohuiyuan/music-lib",role:"酷狗登录与取链参考"},
   {name:"minimp3",repo:"lieff/minimp3",role:"MP3 解码"},
   {name:"dr_flac",repo:"mackron/dr_libs",role:"FLAC 解码"},
   {name:"ALSA",repo:"alsa-project/alsa-lib",role:"有线音频输出"},
@@ -703,8 +694,8 @@ Rectangle {
   outputMenu=false;volumeSeen=-1;volumeVisible=false;artRequested="";opening=true;
   request("POST","open",{},function(code){
    opening=false;
-   if(code!==202){notice="请先暂停 Sony 播放，再打开网易云音乐";return;}
-   page="home";pageTitle="网易云音乐";history=[];notice="";networkReturnPending=false;
+   if(code!==202){notice="请先暂停 Sony 播放，再打开酷狗音乐";return;}
+   page="home";pageTitle="酷狗音乐";history=[];notice="";networkReturnPending=false;
    resetPoll();firstStatus=true;seen=-1;lyricSeen=-1;loginPolling=false;loginState=0;
    restorePending=true;restoreAttempts=0;restoreAfter=0;
    wantAccount();visible=true;
@@ -743,9 +734,6 @@ Rectangle {
  function consumeAccount(s,r){
   var a=r.trim().split("\t");
   if(s.accountExpired){account="";accountAfterConnect=false;return;}
-  if(a[0]==="login"&&a[1]==="8821"){
-   loginState=8821;account="";accountAfterConnect=false;notice="请继续完成安全验证";return;
-  }
   if(a[0]==="account"&&a.length>=3&&a[2]){
    loginState=0;account=a[2];accountAfterConnect=false;accountRetries=0;return;
   }
@@ -789,7 +777,7 @@ Rectangle {
    pending=false;
    if(code===202){poll();return;}
    if(cmd==="daily"){
-    if(dailyList&&dailyRequest>=0){dailyRequest=-1;notice="每日推荐暂时不可用，请稍后重试";}
+    if(dailyList&&dailyRequest>=0){dailyRequest=-1;notice="新歌速递暂时不可用，请稍后重试";}
     return;
    }
    if(cmd==="play"&&body.catalog&&code===409){notice="缓存目录已更新，请重新打开已缓存音乐";return;}
@@ -819,25 +807,22 @@ Rectangle {
   page=p;pageTitle=title;keyboard=false;notice="";motion=1;
   if(mediaPage)transition.stop();else transition.restart();
  }
- function back(){if(forgetTarget){forgetTarget=null;return;}if(waveWide){waveView.item.wide=false;return;}if(cachePrompt){cachePrompt=null;return;}if(selectingCache){exitCacheSelection();return;}if(analysisOpen){analyzerLoader.item.closeView();return;}if(outputMenu){outputMenu=false;return;}if(playerMenu){playerMenu=false;return;}if(clearCacheConfirm){clearCacheConfirm=false;return;}if(coverMode){coverMode=false;return;}keyboard=false;modal=false;loginPolling=false;if(history.length){var h=history.slice(),last=h.pop();history=h;waveStartIndex=last.waveIndex||0;page=last.page;pageTitle=last.title;rows=last.rows;listing=last.listing;offset=last.offset;total=last.total;playlistId=last.playlistId;if(cachedList&&last.scroll)results.contentY=results.originY+last.scroll;}else{page="home";pageTitle="网易云音乐";}motion=-1;transition.restart();}
- function chooseTab(t){playerMenu=false;clearCacheConfirm=false;coverMode=false;tab=t;history=[];keyboard=false;loginPolling=false;notice="";rows=[];page=["home","search","library","settings"][t];pageTitle=["网易云音乐","搜索","我的音乐","设置"][t];motion=1;transition.restart();if(t===2&&networkConnected&&!clockNeedsSync&&!pending&&!sessionData.busy&&sessionData.savedAccount!==false&&!sessionData.accountExpired){wantAccount();restoreSession(sessionData,false);}}
+ function back(){if(forgetTarget){forgetTarget=null;return;}if(waveWide){waveView.item.wide=false;return;}if(cachePrompt){cachePrompt=null;return;}if(selectingCache){exitCacheSelection();return;}if(analysisOpen){analyzerLoader.item.closeView();return;}if(outputMenu){outputMenu=false;return;}if(playerMenu){playerMenu=false;return;}if(clearCacheConfirm){clearCacheConfirm=false;return;}if(coverMode){coverMode=false;return;}keyboard=false;modal=false;loginPolling=false;if(history.length){var h=history.slice(),last=h.pop();history=h;waveStartIndex=last.waveIndex||0;page=last.page;pageTitle=last.title;rows=last.rows;listing=last.listing;offset=last.offset;total=last.total;playlistId=last.playlistId;if(cachedList&&last.scroll)results.contentY=results.originY+last.scroll;}else{page="home";pageTitle="酷狗音乐";}motion=-1;transition.restart();}
+ function chooseTab(t){playerMenu=false;clearCacheConfirm=false;coverMode=false;tab=t;history=[];keyboard=false;loginPolling=false;notice="";rows=[];page=["home","search","library","settings"][t];pageTitle=["酷狗音乐","搜索","我的音乐","设置"][t];motion=1;transition.restart();if(t===2&&networkConnected&&!clockNeedsSync&&!pending&&!sessionData.busy&&sessionData.savedAccount!==false&&!sessionData.accountExpired){wantAccount();restoreSession(sessionData,false);}}
  function time(ms){var s=Math.max(0,Math.floor((ms||0)/1000));return Math.floor(s/60)+":"+(s%60<10?"0":"")+(s%60);}
  function artVersion(id){return String(id)===String(song.id)?sessionData.artRevision||0:thumbnailVersion(id);}
  function art(id){return id && api ? api+"art/"+id+"?v="+artVersion(id)+"r"+(imageRetries[id]||0) : "";}
  function load(kind,title,id){cancelCatalog();catalogRefreshTried=false;go("list",title);listing=kind;playlistId=id||"";rows=[];offset=0;total=0;fetchRows();}
  readonly property bool dailyList:page==="list"&&listing==="daily"
- readonly property string dailyHint:!networkConnected?"连接手机热点后查看":clockNeedsSync?"请先校准播放器时间":
-    sessionData.accountExpired?"登录已失效，轻点重新登录":!accountSaved?"登录后查看专属推荐":"按你的听歌喜好每天更新"
+ readonly property string dailyHint:!networkConnected?"连接手机热点后查看":clockNeedsSync?"请先校准播放器时间":"酷狗新歌速递 · 每天更新"
  property int dailyRequest:-1
  onDailyListChanged:if(!dailyList)dailyRequest=-1
  function openDaily(start){
   if(dailyRequest>=0||pending||firstStatus||sessionData.busy){showToast("正在加载，请稍候");return;}
   if(!networkConnected){openSetting("connection");return;}
   if(clockNeedsSync){showToast("请先校准播放器时间");return;}
-  if(loginState===8821){go("login","登录网易云");return;}
-  if(!accountSaved){login();return;}
   if(!dailyList){
-   cancelCatalog();go("list","每日推荐");listing="daily";playlistId="";rows=[];offset=0;total=0;
+   cancelCatalog();go("list","新歌速递");listing="daily";playlistId="";rows=[];offset=0;total=0;
   }
   // Keep the previous page playable if the new request fails. Only the
   // confirmed reply advances offset, including the wrap to the first page.
@@ -848,7 +833,7 @@ Rectangle {
   var expected=dailyRequest;dailyRequest=-1;
   if(failed)return;
   var header=/^page\t(\d+)\t(\d+)(?:\n|$)/.exec(text);
-  if(!header||Number(header[1])!==expected){notice="每日推荐读取失败，请重试";return;}
+  if(!header||Number(header[1])!==expected){notice="新歌速递读取失败，请重试";return;}
   parseRows(text);results.positionViewAtBeginning();
  }
  function fetchRows(){if(listing==="cached"){fetchCache();return;}action(listing,listing==="playlist"?playlistId+":"+offset:String(offset));}
@@ -988,7 +973,7 @@ Rectangle {
   // The local service only retains its latest foreground reply. A newer
   // command can supersede the daily result between status polls.
   if(dailyRequest>=0&&k!=="daily"&&!s.busy&&!pending){
-   dailyRequest=-1;if(!notice)notice="未收到每日推荐，请重试";
+   dailyRequest=-1;if(!notice)notice="未收到新歌速递，请重试";
   }
   if(k===phoneJob)phoneJob="";
   else if(phoneJob&&!s.busy&&!pending){
@@ -1012,8 +997,7 @@ Rectangle {
    applyCacheResult(k,r);
   }
   else if(k==="login"){loginPolling=page==="login"&&s.qrSize>0;loginState=801;}
-  else if(k==="verify"){loginPolling=page==="login"&&s.qrSize>0;loginState=8821;}
-  else if(k==="login-poll") {var c=Number(r.trim().split("\t")[1]);loginState=c;if(c===803){account="";accountRetries=0;loginPolling=false;if(page==="login")back();action("account");}else if(c===800){loginPolling=false;notice="二维码已过期，请重新获取";}else if(c===8821){loginPolling=false;notice="需要安全验证，请点下方继续";}}
+  else if(k==="login-poll") {var c=Number(r.trim().split("\t")[1]);loginState=c;if(c===803){account="";accountRetries=0;loginPolling=false;if(page==="login")back();action("account");}else if(c===800){loginPolling=false;notice="二维码已过期，请重新获取";}}
   else if(k==="logout"&&!s.message){account="";loginState=0;accountAfterConnect=false;notice="已退出账号";}
   else if(k==="scan"&&pickingPhone){phoneScanError=s.message||"";rows=phoneScanError?[]:parseDevices(r,"");}
   else if(k==="scan-headphones"&&page==="headphones"){rows=parseDevices(r,s.phone||"");scanState=s.message?"error":"done";scanError=s.message||"";}
@@ -1083,7 +1067,7 @@ Rectangle {
    }catch(e){resyncStatus=true;notice="状态读取失败";}
   });
  }
- function login(){go("login","登录网易云");loginState=0;loginPolling=false;action("login");}
+ function login(){go("login","登录酷狗音乐");loginState=0;loginPolling=false;action("login");}
  function icon(c,name,w,h,color){c.reset();c.strokeStyle=color;c.fillStyle=color;c.lineWidth=2;c.lineCap="round";c.lineJoin="round";c.translate(w/2,h/2);c.scale(Math.min(w,h)/32,Math.min(w,h)/32);c.beginPath();
   if(name==="back"){c.moveTo(5,-9);c.lineTo(-5,0);c.lineTo(5,9);c.stroke();}
   else if(name==="more"){for(var dot=-1;dot<=1;dot++){c.beginPath();c.arc(dot*8,0,1.8,0,Math.PI*2);c.fill();}}
@@ -1272,7 +1256,7 @@ Rectangle {
  // Navigation lives above content; no live blur or full-screen offscreen textures.
  Item {id:nav;visible:!app.waveWide;x:12;y:10;width:456;height:64;z:5
   Loader {objectName:"CloudNavBack";x:0;y:8;width:48;height:48;sourceComponent:glyph;property string symbol:history.length?(fullscreen?"down":"back"):"close";MouseArea {anchors.fill:parent;onClicked:history.length?back():closeApp()}}
-  Text {objectName:"CloudNavTitle";font.family:app.uiFont;x:58;y:0;width:258;height:64;verticalAlignment:Text.AlignVCenter;visible:!mediaPage;text:page==="home"?"网易云音乐":pageTitle;color:primary;font.pixelSize:app.titleType;font.bold:true;elide:Text.ElideRight}
+  Text {objectName:"CloudNavTitle";font.family:app.uiFont;x:58;y:0;width:258;height:64;verticalAlignment:Text.AlignVCenter;visible:!mediaPage;text:page==="home"?"酷狗音乐":pageTitle;color:primary;font.pixelSize:app.titleType;font.bold:true;elide:Text.ElideRight}
   Item {x:324;y:4;width:60;height:60
    Item {x:(parent.width-width*scale)/2;y:0;width:64;height:72;scale:cacheRing.scale;transformOrigin:Item.TopLeft
     // Match the ring's visible height and center; keep the full touch target.
@@ -1315,7 +1299,7 @@ Rectangle {
      }
     }
     Row {spacing:12
-     Repeater {model:[{name:"喜欢的歌曲",detail:"网易云收藏",symbol:"heart",kind:"favorites"},{name:"已缓存音乐",detail:"本地播放",symbol:"download",kind:"cached"}]
+     Repeater {model:[{name:"喜欢的歌曲",detail:"本机收藏",symbol:"heart",kind:"favorites"},{name:"已缓存音乐",detail:"本地播放",symbol:"download",kind:"cached"}]
       Rectangle {width:210;height:162;radius:app.groupRadius;color:tileHit.pressed?menuPressed:menuSurface;border.width:1;border.color:menuEdge
        // Concentric grooves echo the album browser without decoding more covers.
        Item {x:16;y:14;width:56;height:56
@@ -1333,7 +1317,7 @@ Rectangle {
     Text {x:18;font.family:app.uiFont;text:"收藏与发现";color:secondary;font.pixelSize:app.sectionType}
     Rectangle {width:432;height:234;radius:app.groupRadius;color:menuSurface;border.width:1;border.color:menuEdge
      Column {width:432
-      Repeater {model:[{name:"每日推荐",symbol:"daily",kind:"daily"},{name:"我的歌单",detail:"创建和收藏的歌单",symbol:"library",kind:"playlists"},{name:"发现歌曲",detail:"搜索歌曲与歌手",symbol:"search",kind:"search"}]
+      Repeater {model:[{name:"新歌速递",symbol:"daily",kind:"daily"},{name:"热门榜单",detail:"酷狗 TOP500 等榜单",symbol:"library",kind:"playlists"},{name:"发现歌曲",detail:"搜索歌曲与歌手",symbol:"search",kind:"search"}]
        Item {width:432;height:78
         Rectangle {anchors.fill:parent;radius:app.groupRadius;color:homeHit.pressed?menuPressed:"transparent"}
         Loader {x:18;y:25;width:28;height:28;sourceComponent:glyph;property string symbol:modelData.symbol;property color ink:symbol==="daily"?app.accent:app.primary}
@@ -1362,13 +1346,13 @@ Rectangle {
     Text {font.family:app.uiFont;width:432;horizontalAlignment:Text.AlignHCenter;text:app.networkConnected?"轻点上方搜索框输入关键词":"请在设置中连接手机热点";color:secondary;font.pixelSize:app.detailType}
    }
   }
-  Text {font.family:app.uiFont;visible:page==="list"&&!dailyList&&!sessionData.busy&&rows.length===0&&!notice&&!catalogJob;y:150;width:parent.width;horizontalAlignment:Text.AlignHCenter;lineHeight:1.3;text:listing==="cached"?"暂无完整缓存的歌曲\n联网播放并缓存完成后，会自动保留在这里":"这里还没有内容\n可先搜索歌曲，或登录后查看收藏";color:secondary;font.pixelSize:20;wrapMode:Text.Wrap}
+  Text {font.family:app.uiFont;visible:page==="list"&&!dailyList&&!sessionData.busy&&rows.length===0&&!notice&&!catalogJob;y:150;width:parent.width;horizontalAlignment:Text.AlignHCenter;lineHeight:1.3;text:listing==="cached"?"暂无完整缓存的歌曲\n联网播放并缓存完成后，会自动保留在这里":"这里还没有内容\n可先搜索歌曲，或打开本机收藏";color:secondary;font.pixelSize:20;wrapMode:Text.Wrap}
   Column {visible:dailyList&&!rows.length;anchors.horizontalCenter:parent.horizontalCenter;y:148;spacing:20;z:1
    Text {objectName:"CloudDailyStatus";anchors.horizontalCenter:parent.horizontalCenter;font.family:app.uiFont;font.pixelSize:21;color:secondary
-    text:dailyRequest>=0?"正在获取今日推荐…":!app.networkConnected||!app.accountSaved||clockNeedsSync?dailyHint:notice?"暂时无法获取每日推荐":"今天暂无推荐歌曲"}
+    text:dailyRequest>=0?"正在获取新歌速递…":!app.networkConnected||clockNeedsSync?dailyHint:notice?"暂时无法获取新歌速递":"今天暂无新歌"}
    Rectangle {width:162;height:52;radius:26;anchors.horizontalCenter:parent.horizontalCenter;visible:dailyRequest<0
     color:dailyRetry.pressed?menuPressed:menuSurface;border.width:1;border.color:menuEdge
-    Text {anchors.centerIn:parent;font.family:app.uiFont;font.pixelSize:20;color:accent;text:!app.networkConnected?"连接热点":!app.accountSaved?"登录网易云":"重新获取"}
+    Text {anchors.centerIn:parent;font.family:app.uiFont;font.pixelSize:20;color:accent;text:!app.networkConnected?"连接热点":"重新获取"}
     MouseArea {id:dailyRetry;objectName:"CloudDailyRetry";anchors.fill:parent;onClicked:app.openDaily(0)}
    }
   }
@@ -1628,7 +1612,7 @@ Rectangle {
    Text {x:18;font.family:app.uiFont;font.pixelSize:app.sectionType;color:secondary;text:"资料库"}
    Rectangle {width:432;height:304;radius:app.groupRadius;color:menuSurface;border.width:1;border.color:menuEdge
     Column {width:432
-     Repeater {model:["喜欢的歌曲","我的歌单","已缓存音乐","播放队列"]
+     Repeater {model:["喜欢的歌曲","热门榜单","已缓存音乐","播放队列"]
       Item {width:432;height:76
        Rectangle {anchors.fill:parent;radius:app.groupRadius;color:libraryHit.pressed?menuPressed:"transparent"}
        Loader {x:18;y:24;width:28;height:28;sourceComponent:glyph;property string symbol:["heart","library","download","queue"][index]}
@@ -1645,8 +1629,8 @@ Rectangle {
   Flickable {objectName:"CloudSettingsScroll";visible:page==="settings";anchors.fill:parent;contentHeight:settingsColumn.height+16;clip:true;boundsBehavior:Flickable.StopAtBounds;flickDeceleration:2000
    Column {id:settingsColumn;width:432;spacing:12
     Repeater {model:[
-     {label:"设备与服务",items:[{key:"connection",name:"蓝牙联网",detail:app.networkConnected?app.hotspotTitle+" · 已连接":app.hotspotName?app.hotspotName+" · "+app.hotspotState:"选择手机热点",symbol:"bluetooth"},{key:"account",name:"网易云账号",detail:app.accountLabel,symbol:"user"}]},
-     {label:"聆听",items:[{key:"output",name:"音频输出",detail:outputName(sessionData.audioOutput),symbol:"volume"},{key:"quality",name:"音源与音质",detail:qualityName(sessionData.quality||"default"),symbol:"music"},{key:"cache",name:"播放缓存",detail:"MUSIC / NetEase",symbol:"download"}]}
+     {label:"设备与服务",items:[{key:"connection",name:"蓝牙联网",detail:app.networkConnected?app.hotspotTitle+" · 已连接":app.hotspotName?app.hotspotName+" · "+app.hotspotState:"选择手机热点",symbol:"bluetooth"},{key:"account",name:"酷狗音乐账号",detail:app.accountLabel,symbol:"user"}]},
+     {label:"聆听",items:[{key:"output",name:"音频输出",detail:outputName(sessionData.audioOutput),symbol:"volume"},{key:"quality",name:"音源与音质",detail:qualityName(sessionData.quality||"default"),symbol:"music"},{key:"cache",name:"播放缓存",detail:"MUSIC / Kugou",symbol:"download"}]}
     ]
      Column {id:settingsGroup;width:432;spacing:8;property var group:modelData
       Text {x:18;font.family:app.uiFont;text:settingsGroup.group.label;color:secondary;font.pixelSize:18}
@@ -1802,7 +1786,7 @@ Rectangle {
     Loader {x:394;y:43;width:20;height:20;sourceComponent:glyph;property string symbol:"chevron";property color ink:secondary}
     MouseArea {id:cachedHit;anchors.fill:parent;onClicked:load("cached","已缓存音乐")}
    }
-   Text {font.family:app.uiFont;x:18;width:396;text:"完整歌曲保存在 MUSIC/NetEase。更新 Sony 音乐库后，也能在原厂播放器中找到。";color:secondary;font.pixelSize:app.detailType;wrapMode:Text.Wrap;lineHeight:1.26}
+   Text {font.family:app.uiFont;x:18;width:396;text:"完整歌曲保存在 MUSIC/Kugou。更新 Sony 音乐库后，也能在原厂播放器中找到。";color:secondary;font.pixelSize:app.detailType;wrapMode:Text.Wrap;lineHeight:1.26}
    Rectangle {width:432;height:64;radius:app.groupRadius;color:clearHit.pressed?dangerWash:menuSurface;border.color:menuEdge;border.width:1
     Text {font.family:app.uiFont;anchors.centerIn:parent;text:"清除临时缓存";color:dangerInk;font.pixelSize:app.rowType}
     MouseArea {id:clearHit;objectName:"CloudClearTemporary";anchors.fill:parent;enabled:!pending&&!sessionData.busy&&!batchRunning;onClicked:clearCacheConfirm=true}
@@ -1852,7 +1836,7 @@ Rectangle {
    }
   }
   Column {visible:page==="account";width:432;spacing:14
-   Text {x:18;font.family:app.uiFont;font.pixelSize:app.sectionType;color:secondary;text:"网易云账号"}
+   Text {x:18;font.family:app.uiFont;font.pixelSize:app.sectionType;color:secondary;text:"酷狗音乐账号"}
    Rectangle {width:432;height:106;radius:app.groupRadius;color:menuSurface;border.width:1;border.color:menuEdge
     Loader {x:18;y:37;width:32;height:32;sourceComponent:glyph;property string symbol:"user";property color ink:accent}
     Text {x:66;y:18;width:346;font.family:app.uiFont;text:app.accountLabel;color:primary;font.pixelSize:25;font.bold:true;elide:Text.ElideRight;textFormat:Text.PlainText}
@@ -1865,12 +1849,12 @@ Rectangle {
    }
   }
   Column {visible:page==="login";width:432;spacing:20
-   Text {font.family:app.uiFont;width:432;text:loginState===8821?"完成安全验证":"用网易云 App 扫码";font.pixelSize:28;font.bold:true;color:primary;horizontalAlignment:Text.AlignHCenter}
+   Text {font.family:app.uiFont;width:432;text:"用酷狗音乐 App 扫码";font.pixelSize:28;font.bold:true;color:primary;horizontalAlignment:Text.AlignHCenter}
    Rectangle {width:300;height:300;anchors.horizontalCenter:parent.horizontalCenter;radius:12;color:"white"
     Canvas {id:qr;x:14;y:14;width:272;height:272;onPaint:{var c=app.paintContext(qr);if(!c)return;c.reset();c.fillStyle="white";c.fillRect(0,0,width,height);var n=sessionData.qrSize||0;if(!n)return;var size=Math.floor(width/(n+8)),start=Math.floor((width-n*size)/2);c.fillStyle="black";for(var y=0;y<n;y++)for(var x=0;x<n;x++)if(sessionData.qrBits[y*n+x]==="1")c.fillRect(start+x*size,start+y*size,size,size);}}
    }
-   Text {font.family:app.uiFont;width:432;text:loginState===802?"已扫码，请在手机上确认":loginState===8821?"请用手机系统相机扫码，在浏览器中完成验证":loginState===800?"二维码已过期":"在手机确认后，将自动返回我的音乐";color:secondary;font.pixelSize:22;wrapMode:Text.Wrap;horizontalAlignment:Text.AlignHCenter;lineHeight:1.4}
-   Rectangle {width:432;height:64;radius:app.groupRadius;color:qrRefresh.pressed?secondary:accent;Text {font.family:app.uiFont;anchors.centerIn:parent;text:loginState===8821?"继续安全验证":"重新获取二维码";font.pixelSize:23;color:baseInk}MouseArea {id:qrRefresh;anchors.fill:parent;onClicked:{loginPolling=false;action(loginState===8821?"verify":"login");}}}
+   Text {font.family:app.uiFont;width:432;text:loginState===802?"已扫码，请在手机上确认":loginState===800?"二维码已过期":"打开酷狗音乐 App 扫一扫，在手机确认后自动登录";color:secondary;font.pixelSize:22;wrapMode:Text.Wrap;horizontalAlignment:Text.AlignHCenter;lineHeight:1.4}
+   Rectangle {width:432;height:64;radius:app.groupRadius;color:qrRefresh.pressed?secondary:accent;Text {font.family:app.uiFont;anchors.centerIn:parent;text:"重新获取二维码";font.pixelSize:23;color:baseInk}MouseArea {id:qrRefresh;anchors.fill:parent;onClicked:{loginPolling=false;action("login");}}}
   }
  }
 
@@ -2368,12 +2352,12 @@ Rectangle {
    Text {x:24;y:36;color:primary;font.family:app.uiFont;font.bold:true;font.pixelSize:app.titleType
     text:decision.forgetting?"忽略此热点？":decision.clearing?"清除临时缓存？":decision.removing?"删除本地歌曲？":"缓存全部歌曲？"}
    Text {objectName:"CloudConfirmSubject";x:24;y:85;width:400;elide:Text.ElideRight;textFormat:Text.PlainText;color:primary;font.family:app.uiFont;font.pixelSize:22
-    text:decision.forgetting?app.forgetTarget.name:decision.clearing?"MUSIC / NetEase":decision.prompt.title||""}
+    text:decision.forgetting?app.forgetTarget.name:decision.clearing?"MUSIC / Kugou":decision.prompt.title||""}
    Text {x:24;y:131;width:400;color:secondary;font.family:app.uiFont;font.pixelSize:19;wrapMode:Text.Wrap;lineHeight:1.2
     text:decision.forgetting?
-     (app.networkConnected?"将断开热点，":"")+"不再自动连接这台手机。"+(sessionData.audioOutput==="pan-bluetooth"&&app.networkConnected?"实验耳机会随热点断开。":"")+"保留蓝牙配对和网易云登录。":
+     (app.networkConnected?"将断开热点，":"")+"不再自动连接这台手机。"+(sessionData.audioOutput==="pan-bluetooth"&&app.networkConnected?"实验耳机会随热点断开。":"")+"保留蓝牙配对和酷狗音乐登录。":
      decision.clearing?"将停止播放并清除临时下载文件。已保存的歌曲、旧版缓存、账号和收藏都会保留。":
-     decision.removing?"同时删除 MUSIC/NetEase 中对应的歌曲，更新 Sony 音乐库后生效。保留网易云收藏，跳过播放或预加载中的歌曲。":
+     decision.removing?"同时删除 MUSIC/Kugou 中对应的歌曲，更新 Sony 音乐库后生效。保留酷狗音乐收藏，跳过播放或预加载中的歌曲。":
      (decision.prompt.count?"共 "+decision.prompt.count+" 首 · ":"")+qualityName(sessionData.quality||"default")+"\n同时缓存封面和歌词，已有歌曲只补缺项。使用手机流量，退出后停止，已存歌曲保留。"}
    Item {x:22;y:parent.height-93;width:404;height:66
     Repeater {model:2

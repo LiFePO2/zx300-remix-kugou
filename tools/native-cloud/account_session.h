@@ -1,31 +1,52 @@
 /* SPDX-License-Identifier: MIT
- * Keep the cookie jar in the worker's private directory. Only a local hint
- * survives an offline open; only the account endpoint can confirm a login. */
+ * Keep Kugou's token/userid in the worker's private directory. Only a local
+ * hint survives an offline open; only the account command can confirm it. */
 #ifndef ZX_ACCOUNT_SESSION_H
 #define ZX_ACCOUNT_SESSION_H
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <errno.h>
+#ifdef _WIN32
+/* Windows host tests compile the same helper; mode/owner bits are not
+ * meaningful on that platform, and the device build never uses this path. */
+#ifndef O_NOFOLLOW
+#define O_NOFOLLOW 0
+#endif
+#ifndef O_CLOEXEC
+#define O_CLOEXEC 0
+#endif
+#endif
 
 struct account_session { bool saved, expired; };
 
-/* libcurl Netscape format, including #HttpOnly_ rows. Compare only the name
- * column. Do not copy cookie values, including into status/diagnostics. */
-static bool account_cookie_present(FILE *fp)
+/* Kugou keeps login state in two private files instead of a cookie jar.
+ * Accept only a regular, owner-only file with a non-empty value; a numeric
+ * flag requires an all-digit user id. */
+static bool account_token_file(const char *path,char *out,size_t cap,bool numeric)
 {
-    static const char key[]="MUSIC_U";
-    unsigned field=0, matched=0;
-    for(unsigned i=0;i<65536;i++){
-        int ch=fgetc(fp);
-        if(ch==EOF)break;
-        if(ch=='\r'||ch=='\n'){field=matched=0;continue;}
-        if(ch=='\t'){field++;continue;}
-        if(field==5){
-            if(matched<sizeof(key)-1&&ch==key[matched])matched++;
-            else matched=sizeof(key);
-        }else if(field==6&&matched==sizeof(key)-1)return true;
-    }
-    return false;
+    if(!cap)return false;
+    out[0]=0;
+    int fd=open(path,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+    if(fd<0)return false;
+    struct stat st;
+    bool regular=!fstat(fd,&st)&&S_ISREG(st.st_mode);
+#ifndef _WIN32
+    regular=regular&&st.st_uid==geteuid()&&!(st.st_mode&077);
+#endif
+    if(!regular){close(fd);return false;}
+    ssize_t n=read(fd,out,cap-1);
+    if(n<=0||(size_t)n>=cap-1){close(fd);out[0]=0;return false;}
+    char extra;ssize_t more=read(fd,&extra,1);close(fd);
+    if(more>0){out[0]=0;return false;}
+    out[n]=0;
+    while(n>0&&(out[n-1]=='\n'||out[n-1]=='\r'))out[--n]=0;
+    if(!n)return false;
+    if(numeric)for(ssize_t i=0;i<n;i++)if(out[i]<'0'||out[i]>'9')return false;
+    return true;
 }
 
 static void account_result(struct account_session *s,const char *kind,bool ok,

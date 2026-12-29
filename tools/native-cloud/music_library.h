@@ -5,7 +5,7 @@
 #ifndef ZX_MUSIC_LIBRARY_H
 #define ZX_MUSIC_LIBRARY_H
 #include "quality.h"
-#define LIBRARY_DIR NETEASE_MUSIC_ROOT "/NetEase"
+#define LIBRARY_DIR NETEASE_MUSIC_ROOT "/Kugou"
 #define LIBRARY_NAME_SIZE 240
 
 static bool library_directory(const char *path,bool create){
@@ -30,9 +30,9 @@ static bool library_marked(int fd,const char *id){
     if(got>=32+(ssize_t)n&&!memcmp(buf,"ID3\3\0\0",6))
         return !memcmp(buf+10,"PRIV\0\0\0",7)&&buf[17]==12+n&&!buf[18]&&!buf[19]&&
                !memcmp(buf+20,"zx300-remix",12)&&!memcmp(buf+32,id,n);
-    return got>=80+(ssize_t)n&&!memcmp(buf,"fLaC\0\0\0\42",8)&&(buf[42]&127)==4&&
-           !memcmp(buf+46,"\13\0\0\0ZX300 Remix",15)&&buf[65]==11+n&&!buf[66]&&!buf[67]&&!buf[68]&&
-           !memcmp(buf+69,"NETEASE_ID=",11)&&!memcmp(buf+80,id,n);
+    return got>=78+(ssize_t)n&&!memcmp(buf,"fLaC\0\0\0\42",8)&&(buf[42]&127)==4&&
+           !memcmp(buf+46,"\13\0\0\0ZX300 Remix",15)&&buf[65]==9+n&&!buf[66]&&!buf[67]&&!buf[68]&&
+           !memcmp(buf+69,"KUGOU_ID=",9)&&!memcmp(buf+78,id,n);
 }
 static bool library_name_valid(const char *name,const char *id){
     if(!library_safe_name(name))return false;

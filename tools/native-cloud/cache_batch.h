@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT. Single background lane for NetEase only.
+/* SPDX-License-Identifier: MIT. Single background lane for the cloud catalog only.
  * Pull one page at a time. Never replace the playback queue or job0's result. */
 enum cache_stage { CACHE_READY, CACHE_PAGE, CACHE_AUDIO, CACHE_PUBLISH, CACHE_MEDIA };
 static struct {
