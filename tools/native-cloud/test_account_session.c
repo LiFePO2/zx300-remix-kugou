@@ -72,15 +72,34 @@ int main(int argc, char **argv)
     put("uid_long", "12345678901234567890123456789012\n", 0600);
     assert(!token("uid_long", true));
     {
-        char tok200[201], tok256[257], path200[512], path256[512], big[512];
+        char tok200[201], tok255[256], tok256[257], path200[512], path255[512], path256[512], big[512];
         memset(tok200, 'a', 200); tok200[200] = 0;
+        memset(tok255, 'a', 255); tok255[255] = 0;
         memset(tok256, 'a', 256); tok256[256] = 0;
         put("tok200", tok200, 0600);
+        put("tok255", tok255, 0600);
         put("tok256", tok256, 0600);
         snprintf(path200, sizeof(path200), "%s/tok200", dir);
+        snprintf(path255, sizeof(path255), "%s/tok255", dir);
         snprintf(path256, sizeof(path256), "%s/tok256", dir);
         assert(account_token_file(path200, big, sizeof(big), false));
         assert(!account_token_file(path256, big, sizeof(big), false));
+        {
+            char out[ACCOUNT_TOKEN_MAX+1];
+            assert(account_token_file(path255, out, sizeof(out), false));
+            assert(account_token_file(path200, out, sizeof(out), false));
+            assert(!account_token_file(path256, out, sizeof(out), false));
+        }
+    }
+    {
+        char uidout[ACCOUNT_USERID_MAX+1];
+        put("uid31", "1234567890123456789012345678901", 0600);
+        put("uid32", "12345678901234567890123456789012", 0600);
+        char p31[512], p32[512];
+        snprintf(p31, sizeof(p31), "%s/uid31", dir);
+        snprintf(p32, sizeof(p32), "%s/uid32", dir);
+        assert(account_token_file(p31, uidout, sizeof(uidout), true));
+        assert(!account_token_file(p32, uidout, sizeof(uidout), true));
     }
 
     struct account_session state = {.saved = true};
