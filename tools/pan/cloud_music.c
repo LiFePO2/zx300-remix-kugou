@@ -51,6 +51,7 @@ static int cloud_rename(const char *oldpath,const char *newpath){
 #include <curl/curl.h>
 #include "cJSON.h"
 #include "../native-cloud/artwork_file.h"
+#include "network_time.h"
 #include <math.h>
 #include <mbedtls/md5.h>
 #include <mbedtls/version.h>

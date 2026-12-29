@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 /* SPDX-License-Identifier: MIT */
 #include <assert.h>
 #include <stdlib.h>
@@ -30,6 +31,7 @@ int main(int argc, char **argv)
     snprintf(dir, sizeof(dir), "%s", argc > 1 ? argv[1] : "kgacct-test");
     (void)_mkdir(dir);
 #else
+    (void)argc; (void)argv;
     char tmpl[256] = "/tmp/kgacct.XXXXXX";
     assert(mkdtemp(tmpl));
     snprintf(dir, sizeof(dir), "%s", tmpl);
