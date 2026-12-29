@@ -94,13 +94,22 @@ static int cloud_rename(const char *oldpath,const char *newpath){
 #define ROOT "/tmp/zx300-pan-r22"
 #endif
 #ifndef CACHE
-#define CACHE "/contents/.astrapod-zx300/cloud"
+#define CACHE "/contents_ext/.astrapod-zx300/cloud"
 #endif
 #ifndef ACCOUNT
 #define ACCOUNT "/data/rockbox-zx300/cloud-account"
 #endif
 #define META_MAX (512u * 1024u)
 #define AUDIO_MAX CLOUD_AUDIO_MAX
+#ifndef CLOUD_HOST_TEST
+/* The default working cache and saved-song library live on the microSD card
+ * (Sony maps the primary card slot to /contents_ext).  Never create a cache
+ * tree on the rootfs mountpoint when the card is absent or unmounted. */
+static bool cache_storage_mounted(void){
+    struct stat root,ext;
+    return !stat("/",&root)&&!stat("/contents_ext",&ext)&&root.st_dev!=ext.st_dev;
+}
+#endif
 /* First-party Kugou protocol constants (mirroring the public client). */
 #define KG_GATEWAY "https://gateway.kugou.com"
 #define KG_APPID 1005
@@ -1493,6 +1502,12 @@ int main(int argc,char **argv){
     umask(077);
     if(!strcmp(argv[1],"logout"))return cmd_logout()?0:1;
     signal(SIGTERM,stop_request);signal(SIGINT,stop_request);
+#ifndef CLOUD_HOST_TEST
+    if(!cache_storage_mounted()){
+        fprintf(stderr,"error=tf_card_not_mounted\n");return 5;
+    }
+    mkdir("/contents_ext/.astrapod-zx300",0700);
+#endif
     mkdir(CACHE,0700);
 #ifndef CLOUD_HOST_TEST
     if(!network_clock_ready(time(NULL))){fprintf(stderr,"clock_needs_sync\n");return 3;}

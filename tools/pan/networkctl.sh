@@ -11,6 +11,10 @@ if test "${1:-}" = forget-phone; then
     $B mkdir -p "$ROOT"
 else
     $B mkdir -p "$STATE" "$ROOT" /contents/.astrapod-zx300/cloud
+    # Kugou cache/saved library default to the primary microSD mount.
+    if $B grep -q " /contents_ext " /proc/mounts; then
+        $B mkdir -p /contents_ext/.astrapod-zx300/cloud
+    fi
     $B chmod 700 "$STATE" "$ROOT"
     $B ln -sf "$BASE/ca.pem" "$ROOT/ca.pem"
 fi

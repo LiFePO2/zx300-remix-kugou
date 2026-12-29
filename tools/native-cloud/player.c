@@ -22,8 +22,8 @@
 #include "pcm_lowpower.h"
 #include "pcm_idle_restore.h"
 #include "pcm4_mode_lease.h"
-#define OFFLINE "/contents/.astrapod-zx300/cloud/offline"
-#define NETEASE_MUSIC_ROOT "/contents/MUSIC"
+#define OFFLINE "/contents_ext/.astrapod-zx300/cloud/offline"
+#define NETEASE_MUSIC_ROOT "/contents_ext/MUSIC"
 #include "music_library.h"
 #define MINIMP3_IMPLEMENTATION
 #define MINIMP3_ONLY_MP3
@@ -283,7 +283,7 @@ int main(int argc,char **argv){
  if(argc!=3&&argc!=4)return 2;
  if(argc==4){balanced=!strcmp(argv[3],"balanced");pan_bluetooth=!strcmp(argv[3],"pan-bluetooth");bluetooth=pan_bluetooth||!strcmp(argv[3],"sony-bluetooth");if(!balanced&&!bluetooth)return 2;}
  char *end;long v=strtol(argv[2],&end,10);if(*end||v<0||v>120)return 2;volume=v;
- const char *path=argv[1];const char *prefix="/contents/.astrapod-zx300/cloud/stream-";
+ const char *path=argv[1];const char *prefix="/contents_ext/.astrapod-zx300/cloud/stream-";
  const char *offline=OFFLINE "/";
  bool local=false;if(!strncmp(path,offline,strlen(offline))){const char*id=path+strlen(offline);size_t n=strspn(id,"0123456789");local=n>0&&n<=18&&!strcmp(id+n,".mp3");}
  if((!local&&strncmp(path,prefix,strlen(prefix)))||strstr(path,"..")||strlen(path)>450)return 2;

@@ -1793,7 +1793,7 @@ Rectangle {
     Loader {x:394;y:43;width:20;height:20;sourceComponent:glyph;property string symbol:"chevron";property color ink:secondary}
     MouseArea {id:cachedHit;anchors.fill:parent;onClicked:load("cached","已缓存音乐")}
    }
-   Text {font.family:app.uiFont;x:18;width:396;text:"完整歌曲保存在 MUSIC/Kugou。更新 Sony 音乐库后，也能在原厂播放器中找到。";color:secondary;font.pixelSize:app.detailType;wrapMode:Text.Wrap;lineHeight:1.26}
+   Text {font.family:app.uiFont;x:18;width:396;text:"完整歌曲保存在 TF 卡 MUSIC/Kugou；未插卡时不会回退写入内置存储。更新 Sony 音乐库后，也能在原厂播放器中找到。";color:secondary;font.pixelSize:app.detailType;wrapMode:Text.Wrap;lineHeight:1.26}
    Rectangle {width:432;height:64;radius:app.groupRadius;color:clearHit.pressed?dangerWash:menuSurface;border.color:menuEdge;border.width:1
     Text {font.family:app.uiFont;anchors.centerIn:parent;text:"清除临时缓存";color:dangerInk;font.pixelSize:app.rowType}
     MouseArea {id:clearHit;objectName:"CloudClearTemporary";anchors.fill:parent;enabled:!pending&&!sessionData.busy&&!batchRunning;onClicked:clearCacheConfirm=true}
@@ -2364,7 +2364,7 @@ Rectangle {
     text:decision.forgetting?
      (app.networkConnected?"将断开热点，":"")+"不再自动连接这台手机。"+(sessionData.audioOutput==="pan-bluetooth"&&app.networkConnected?"实验耳机会随热点断开。":"")+"保留蓝牙配对和酷狗音乐登录。":
      decision.clearing?"将停止播放并清除临时下载文件。已保存的歌曲、旧版缓存、账号和收藏都会保留。":
-     decision.removing?"同时删除 MUSIC/Kugou 中对应的歌曲，更新 Sony 音乐库后生效。保留酷狗音乐收藏，跳过播放或预加载中的歌曲。":
+     decision.removing?"同时删除 TF 卡 MUSIC/Kugou 中对应的歌曲，更新 Sony 音乐库后生效。保留酷狗音乐收藏，跳过播放或预加载中的歌曲。":
      (decision.prompt.count?"共 "+decision.prompt.count+" 首 · ":"")+qualityName(sessionData.quality||"default")+"\n同时缓存封面和歌词，已有歌曲只补缺项。使用手机流量，退出后停止，已存歌曲保留。"}
    Item {x:22;y:parent.height-93;width:404;height:66
     Repeater {model:2

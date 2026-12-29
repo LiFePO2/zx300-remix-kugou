@@ -14,10 +14,10 @@
 #define NROOT "/tmp/zx300-native-cloud"
 #endif
 #ifndef NCACHE
-#define NCACHE "/contents/.astrapod-zx300/cloud"
-#ifndef NETEASE_MUSIC_ROOT
-#define NETEASE_MUSIC_ROOT "/contents/MUSIC"
+#define NCACHE "/contents_ext/.astrapod-zx300/cloud"
 #endif
+#ifndef NETEASE_MUSIC_ROOT
+#define NETEASE_MUSIC_ROOT "/contents_ext/MUSIC"
 #endif
 #define NETEASE_KEEP_SONGS 1
 #include "account_session.h"

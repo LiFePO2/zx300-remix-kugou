@@ -26,8 +26,13 @@ for directory in library logs; do
     $B ln -s "$LIBRARY/$directory" "$ROOT/root/.rockbox/$directory"
 done
 $B ln -s /system/usr "$ROOT/root/usr"
-# This link exposes music to the file browser without copying it into RAM.
-test ! -d /contents/MUSIC || $B ln -s /contents/MUSIC "$ROOT/root/Music"
+# Prefer the configured microSD music library; keep internal as a read-only
+# fallback for AstraPod browsing when no card is mounted.
+if test -d /contents_ext/MUSIC; then
+    $B ln -s /contents_ext/MUSIC "$ROOT/root/Music"
+elif test -d /contents/MUSIC; then
+    $B ln -s /contents/MUSIC "$ROOT/root/Music"
+fi
 for file in config.cfg .resume.cfg; do
     test ! -f "$STATE/$file" || $B cp "$STATE/$file" "$ROOT/root/.rockbox/$file"
 done
@@ -62,7 +67,7 @@ if test "$result" -eq 75; then
     exit 75
 fi
 # The worker owns only this stream filename namespace, never user music.
-for stream in "$LIBRARY"/cloud/stream-[0-9]*-[0-9]*.mp3; do
+for stream in /contents_ext/.astrapod-zx300/cloud/stream-[0-9]*-[0-9]*.mp3 /contents/.astrapod-zx300/cloud/stream-[0-9]*-[0-9]*.mp3; do
     test -f "$stream" || continue
     $B rm -f "$stream" "$stream.state" "$stream.state.next"
 done
