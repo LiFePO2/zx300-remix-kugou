@@ -142,6 +142,25 @@ static void keyboard_lost(int *fd,struct launcher_keys *keys)
     *fd=-1;
 }
 
+/* The Kugou cache and saved-song library default to the primary microSD
+ * mount.  Refuse rootfs fallback: when the card is not mounted the workers
+ * fail their cache commands instead of writing to an empty mountpoint. */
+static void prepare_tf_cache_dirs(void)
+{
+    struct stat root, ext;
+    if (stat("/", &root) || stat("/contents_ext", &ext) || root.st_dev == ext.st_dev) {
+        fprintf(stderr, "TF_CACHE unavailable: /contents_ext is not mounted\n");
+        return;
+    }
+    if ((mkdir("/contents_ext/.astrapod-zx300", 0700) && errno != EEXIST) ||
+        (mkdir("/contents_ext/.astrapod-zx300/cloud", 0700) && errno != EEXIST) ||
+        (mkdir("/contents_ext/MUSIC", 0700) && errno != EEXIST)) {
+        fprintf(stderr, "TF_CACHE unavailable: cannot create directories errno=%d\n", errno);
+        return;
+    }
+    fprintf(stderr, "TF_CACHE ready: /contents_ext\n");
+}
+
 int main(void)
 {
     if (geteuid() != 0 || !model_ok()) return 2;
@@ -173,6 +192,7 @@ int main(void)
     fprintf(stderr,"ZRAM_BOOT disabled-by-build\n");
 #endif
     mkdir(NROOT,0700); chmod(NROOT,0700);
+    prepare_tf_cache_dirs();
     native_load_volume();
     int listener=cloud_listener();
     pid_t injected=0,inject_child=0,inject_target=0;uint64_t inject_after=now();

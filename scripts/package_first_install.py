@@ -37,7 +37,7 @@ copy(B+'sony-cloud-body.js',q)
 subprocess.run([sys.executable,str(R/'tools/build_sony_classic_script.py')],check=True)
 copy(B+'sony-classic-body.js',R/'build/sony-audio/sony-classic-body.js')
 # Sanitized Rockbox payload. Original Apple assets are deliberately absent.
-links={'root/.rockbox/fonts':'/contents/.astrapod-zx300/fonts-r14','root/CloudMusic':'/contents/.astrapod-zx300/cloud','root/Photos':'/contents/Photos','root/Pictures':'/contents/Pictures','root/Videos':'/contents/Videos'}
+links={'root/.rockbox/fonts':'/contents/.astrapod-zx300/fonts-r14','root/CloudMusic':'/contents_ext/.astrapod-zx300/cloud','root/Photos':'/contents/Photos','root/Pictures':'/contents/Pictures','root/Videos':'/contents/Videos'}
 excluded={'root/.rockbox/themes/stock-art.bin','root/.rockbox/themes/app-icons.bin'}
 out=io.BytesIO()
 with tarfile.open(w/'build/sony-scroll-r30/payload.tar.gz') as src,tarfile.open(fileobj=out,mode='w:gz',compresslevel=6) as dst:
@@ -46,7 +46,8 @@ with tarfile.open(w/'build/sony-scroll-r30/payload.tar.gz') as src,tarfile.open(
   if n in excluded or n.startswith('root/.rockbox/native-themes/nano7'):continue
   if n.startswith('/') or '..' in PurePosixPath(n).parts:raise ValueError('Unsafe AstraPod payload')
   if m.issym():
-   if links.get(n)!=m.linkname:raise ValueError('Unexpected payload link')
+   if n not in links:raise ValueError('Unexpected payload link')
+   m.linkname=links[n]
   elif not (m.isdir() or m.isfile()):raise ValueError('Unexpected payload type')
   if m.isfile() and n not in ['rockbox.sony','rockbox-info.txt'] and not n.startswith('root/.rockbox/'):raise ValueError('Unexpected payload file')
   if any('/'+s+'/' in n for s in ['library','logs','cloud']):raise ValueError('User state in payload')

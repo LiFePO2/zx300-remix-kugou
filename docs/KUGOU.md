@@ -47,15 +47,22 @@
   `token`+`userid` 重试同一接口（实际音质取决于账号权限）。
 - 下载前强制把 CDN 链接改为 HTTPS 并校验主机名以 `.kugou.com` 结尾；其他主机名报 `unexpected_audio_host`。
 - 完整性：酷狗 `FileHash` 即文件 MD5，下载完成（或边下边播）后按原有机制计算 MD5 校验，一致才提交缓存；
-  流式播放仍先验证后发布 `/CloudMusic/stream-<id>-<pid>.mp3`。
+  流式播放仍先验证后发布 TF 卡缓存目录下的 `stream-<id>-<pid>.mp3`（AstraPod 通过 `/CloudMusic/` 链接访问）。
 
 ## 缓存与已保存音乐
 
-- 私有缓存：`/contents/.astrapod-zx300/cloud/<id>.json`、`<id>.jpg`、`<id>.lrc`、`<id>.mp3`、`<id>.md5`。
+- 默认缓存与已保存曲库位于 **TF（microSD）卡**，设备挂载点为 `/contents_ext`：
+  - 私有缓存：`/contents_ext/.astrapod-zx300/cloud/<id>.json`、`<id>.jpg`、`<id>.lrc`、`<id>.mp3`、`<id>.md5`；
+    边下边播的临时文件 `stream-<id>-<pid>.mp3` 也在该目录。
+  - 完整歌曲：`/contents_ext/MUSIC/Kugou/`（Sony 音乐库的 TF 卡媒体目录）。
+  - 播放器 `cloud-player`、launcher `cloud-music`/缓存与 `cloud-music` worker 使用同一默认根；
+    launcher 启动时仅在 `/contents_ext` 已挂载时才创建缓存目录，`networkctl.sh` 同样只对已挂载卡建目录。
+  - 未插入/未挂载 TF 卡时 worker 返回 `tf_card_not_mounted`，**不会回退写入内置存储或空挂载点**；请插卡后在播放器内启用存储。
+  - 升级前已写入内置存储 `/contents/MUSIC/Kugou/` 与旧私有缓存的文件不会被自动搬迁或删除，仍保留在原位置（可在 Sony 内置音乐库查看或手动转存到 TF 卡）。
   `id` 是酷狗 `album_audio_id`（1–18 位数字，跨搜索/榜单/新歌稳定）。
 - `<id>.json` 保留 `name`/`artist`/`artists`/`ar`/`al`/`duration`/`dt` 等字段，并新增 `source:"kugou"`、
   `cover` 与 `kg`（各档 hash、`album_id`、`album_audio_id`、`privilege`、`pay_type`）。
-- 校验通过的完整歌曲按原逻辑写入 `MUSIC/Kugou/` 并在 ID3v2.4 `PRIV` / FLAC comment 写入 `KUGOU_ID=<id>`
+- 校验通过的完整歌曲按原逻辑写入 TF 卡 `MUSIC/Kugou/` 并在 ID3v2.4 `PRIV` / FLAC comment 写入 `KUGOU_ID=<id>`
   （原 `NETEASE_ID` 改为 `KUGOU_ID`；文件扩展名仍按 MP3/FLAC 判断）。
 - 离线、Sony 蓝牙仅缓存模式、清除临时缓存、删除已缓存歌曲等行为不变。
 
