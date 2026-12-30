@@ -113,6 +113,7 @@ static int native_stream_progress(const char*path,unsigned*received,unsigned*tot
 #endif
 }
 static cJSON*native_song(void);
+#include "playback_resume.h"
 #ifdef NETEASE_KEEP_SONGS
 #include "cache_media_files.h"
 #include "cache_media.h"
@@ -145,6 +146,7 @@ static void native_save_audio(const char*path,const cJSON*song,int slot){
  }
 }
 static void native_save_tick(void){
+ native_resume_commit(false);
  for(int i=0;i<2;i++)if(cache_saves[i].pid){
   int s;pid_t p=native_poll_child(cache_saves[i].pid,&s);
   if(!p)continue;
@@ -246,7 +248,7 @@ static void native_play(int index){
  native_stop_audio();native.index=index;native.elapsed=native.received=native.total=0;native.source_rate=native.source_bits=native.source_channels=native.output_bits=0;native.ended=false;native.liked=false;native.lrc[0]=0;native.lyric_revision++;
  native.message[0]=0;
  char cached[512];native.offline=(native.offline_only||native_bluetooth()||cache_matches(id,native_quality()))&&cache_ready(id,cached,sizeof(cached));
- if(native.offline){native_drop_prefetch();snprintf(native.stream_path,sizeof(native.stream_path),"%s",cached);native.waiting=true;native_stream_progress(cached,&native.received,&native.total);}
+ if(native.offline){native_drop_prefetch();snprintf(native.stream_path,sizeof(native.stream_path),"%s",cached);native.waiting=true;native_stream_progress(cached,&native.received,&native.total);native_resume_restore(id);}
  else if(native.offline_only||native_bluetooth()){native_drop_prefetch();native.waiting=false;}
  else if(reuse){
   native.stream=native.prefetch;snprintf(native.stream_path,sizeof(native.stream_path),"%s",native.prefetch_path);
@@ -299,6 +301,7 @@ static void native_toggle(void){
  if(native.output_resume){native.paused=!native.paused;return;}
  if(!native.player){if(native.start_seek&&!native.waiting&&*native.stream_path){native.paused=false;native.download_attempt=0;native.download_deadline=0;native.output_resume=true;native.reconnect_deadline=native.reconnect_after=0;native.reconnect_attempt=0;native.output_deadline=now()+60000;return;}if(native.waiting){native.paused=!native.paused;return;}if(native.queue)native_play(native.index);return;}
  native.paused=!native.paused;decoder_control(PB_PAUSE,native.paused);
+ native_resume_commit(true);
 }
 static void native_volume(int v){
  if(v<0)v=0;if(v>120)v=120;native.volume=v;native.volume_revision++;decoder_control(PB_VOLUME,(unsigned)v);
@@ -573,6 +576,11 @@ static bool native_player_value(cJSON *request,bool seek){
  unsigned received=0,total=0;
  if(!native.offline&&native_stream_progress(native.stream_path,&received,&total)!=1)native_drop_prefetch();
  native.tail_ready=false;native.elapsed=(unsigned)value;
+ if(native.offline){
+  int duration=nint(native_song(),"duration");
+  if(native_resume_position_valid((unsigned)value,duration))native_resume_commit(true);
+  else native_resume_forget();
+ }
  if(native.output_resume||native.download_recovering||!native.player)native.start_seek=(unsigned)value;
  else decoder_control(PB_SEEK,(unsigned)value);
  return true;
