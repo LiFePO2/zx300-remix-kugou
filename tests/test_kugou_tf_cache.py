@@ -34,6 +34,17 @@ class KugouTfCacheDefaults(unittest.TestCase):
         self.assertNotIn(OLD_CACHE, worker)
         self.assertNotIn('mkdir("' + OLD_MUSIC, worker)
 
+    def test_stream_state_uses_in_place_record_for_exfat(self):
+        worker = self.read("tools/pan/cloud_music.c")
+        self.assertIn("#define STREAM_STATE_LEN 29u", worker)
+        self.assertIn("record[sizeof(record)-1]='\\n'", worker)
+        self.assertIn("open(stream_state,O_WRONLY|O_CREAT|O_CLOEXEC|O_NOFOLLOW,0600)", worker)
+        self.assertNotIn("rename(tmp,stream_state)", worker)
+        self.assertNotIn('snprintf(tmp,sizeof(tmp),"%s.next",stream_state)', worker)
+        player = self.read("tools/native-cloud/player.c")
+        self.assertIn("for(unsigned attempt=0;attempt<8;attempt++)", player)
+        self.assertIn("usleep(10000)", player)
+
     def test_launcher_prepares_only_mounted_tf(self):
         launcher = self.read("tools/zx300_launcher.c")
         self.assertIn("prepare_tf_cache_dirs", launcher)

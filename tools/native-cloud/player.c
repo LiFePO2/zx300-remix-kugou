@@ -272,9 +272,17 @@ static int wired_submit(void *data,unsigned frames){
  return rc;
 }
 static int available(const char *path,unsigned long *bytes,unsigned long *total){
- char p[512];snprintf(p,sizeof(p),"%s.state",path);FILE *f=fopen(p,"r");int status=-1;
- if(!f)return -1;int n=fscanf(f,"%lu %lu %d",bytes,total,&status);fclose(f);
- if(n!=3||*bytes>*total||*total>CLOUD_AUDIO_MAX)return -1;return status;
+ char p[512];snprintf(p,sizeof(p),"%s.state",path);
+ /* exfatfuse rename-over-existing can expose a short gap where a state file
+    is absent.  TF progress is updated in place now, but keep a tiny retry for
+    an interrupted writer or old filesystem semantics before failing audio. */
+ for(unsigned attempt=0;attempt<8;attempt++){
+  FILE *f=fopen(p,"r");int status=-1;
+  if(f){int n=fscanf(f,"%lu %lu %d",bytes,total,&status);fclose(f);
+   if(n==3&&*bytes<=*total&&*total<=CLOUD_AUDIO_MAX)return status;}
+  usleep(10000);
+ }
+ return -1;
 }
 #include "flac_player.h"
 /* Keep the 64 KiB MP3 input, index probe and decoder off the FLAC stack. */
