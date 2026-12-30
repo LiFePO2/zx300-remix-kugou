@@ -471,6 +471,7 @@ static int publish_stream(size_t available,int status){
     char record[STREAM_STATE_LEN];memset(record,' ',sizeof(record));
     int used=snprintf(record,sizeof(record),"%zu %zu %d",available,stream_total,status);
     if(used<=0||(size_t)used>=sizeof(record)-1)return 0;
+    record[used]=' '; /* snprintf's NUL is not whitespace to the Rust parser */
     record[sizeof(record)-1]='\n';
     int fd=open(stream_state,O_WRONLY|O_CREAT|O_CLOEXEC|O_NOFOLLOW,0600);
     if(fd<0)return 0;

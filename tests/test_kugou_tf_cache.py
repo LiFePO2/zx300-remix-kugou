@@ -1,6 +1,9 @@
 """Keep the Kugou cache and saved-song defaults on the microSD mount."""
 import unittest
 from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OLD_CACHE = "/contents/.astrapod-zx300/cloud"
@@ -37,6 +40,7 @@ class KugouTfCacheDefaults(unittest.TestCase):
     def test_stream_state_uses_in_place_record_for_exfat(self):
         worker = self.read("tools/pan/cloud_music.c")
         self.assertIn("#define STREAM_STATE_LEN 29u", worker)
+        self.assertIn("record[used]=' ';", worker)
         self.assertIn("record[sizeof(record)-1]='\\n'", worker)
         self.assertIn("open(stream_state,O_WRONLY|O_CREAT|O_CLOEXEC|O_NOFOLLOW,0600)", worker)
         self.assertNotIn("rename(tmp,stream_state)", worker)
@@ -44,6 +48,49 @@ class KugouTfCacheDefaults(unittest.TestCase):
         player = self.read("tools/native-cloud/player.c")
         self.assertIn("for(unsigned attempt=0;attempt<8;attempt++)", player)
         self.assertIn("usleep(10000)", player)
+
+    @unittest.skipUnless(shutil.which("cc"), "host C compiler unavailable")
+    def test_fixed_width_state_record_is_rust_parser_safe(self):
+        """Compile the exact record formatting and assert only ASCII spaces."""
+        source = r'''
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+int main(int argc,char **argv){
+ (void)argc;
+#ifdef _WIN32
+ _setmode(_fileno(stdout),_O_BINARY);
+#endif
+ char record[29];memset(record,' ',sizeof(record));
+ unsigned long available=strtoul(argv[1],0,10),total=strtoul(argv[2],0,10);
+ int status=atoi(argv[3]);
+ int used=snprintf(record,sizeof(record),"%lu %lu %d",available,total,status);
+ if(used<=0||(size_t)used>=sizeof(record)-1)return 2;
+ record[used]=' ';
+ record[sizeof(record)-1]='\n';
+ for(int i=0;i<28;i++)if(record[i]!=' '&&record[i]!='-'&&(record[i]<'0'||record[i]>'9'))return 3;
+ unsigned long a,b;int c;
+ if(sscanf(record,"%lu %lu %d",&a,&b,&c)!=3||a!=available||b!=total||c!=status)return 4;
+ /* Rust publication(): line <32 bytes, ASCII whitespace split, 3 exact tokens. */
+ fwrite(record,1,sizeof(record),stdout);return 0;
+}'''
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "record.c"
+            exe = Path(td) / ("record.exe" if __import__("os").name == "nt" else "record")
+            src.write_text(source, encoding="ascii")
+            subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", str(src), "-o", str(exe)], check=True)
+            for a, b, status in [(0, 1, 0), (65536, 3498590, 0), (3225677, 3225677, 1), (3225677, 3225677, -1)]:
+                out = subprocess.run([str(exe), str(a), str(b), str(status)], capture_output=True, check=True).stdout
+                self.assertEqual(len(out), 29)
+                self.assertNotIn(b"\0", out)
+                self.assertEqual(out[-1:], b"\n")
+                tokens = out.split(b"\n")[0].split()
+                self.assertEqual(tokens, [str(a).encode(), str(b).encode(), str(status).encode()])
+                self.assertLess(len(out.split(b"\n")[0]), 32)
 
     def test_launcher_prepares_only_mounted_tf(self):
         launcher = self.read("tools/zx300_launcher.c")
