@@ -447,7 +447,13 @@ static uint64_t mono_ms(void){
     struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);
     return (uint64_t)t.tv_sec*1000+(uint64_t)t.tv_nsec/1000000;
 }
-/* Publish only after fflush: the decoder must never read sparse/unwritten bytes. */
+/* Publish only after fflush: the decoder must never read sparse/unwritten bytes.
+ * The TF card uses exfatfuse, whose rename-over-existing briefly unlinks the
+ * destination.  The player polls this tiny file during playback and one missing
+ * read aborts audio with cache_state.  Update one fixed-width line in place in
+ * a single write (space-padded so old bytes cannot leak into a new record);
+ * both the C and Rust readers accept leading/trailing ASCII whitespace. */
+#define STREAM_STATE_LEN 29u
 static int publish_stream(size_t available,int status){
     if(!stream_ready_at&&available>=10){
         unsigned char header[10];FILE *in=fopen(stream_path,"rb");
@@ -462,11 +468,20 @@ static int publish_stream(size_t available,int status){
         }
         stream_ready_at=tag+65536;
     }
-    char tmp[620];snprintf(tmp,sizeof(tmp),"%s.next",stream_state);
-    FILE *f=fopen(tmp,"w");if(!f)return 0;
-    int ok=fprintf(f,"%zu %zu %d\n",available,stream_total,status)>0;
-    if(fclose(f))ok=0;
-    if(!ok||rename(tmp,stream_state)){unlink(tmp);return 0;}
+    char record[STREAM_STATE_LEN];memset(record,' ',sizeof(record));
+    int used=snprintf(record,sizeof(record),"%zu %zu %d",available,stream_total,status);
+    if(used<=0||(size_t)used>=sizeof(record)-1)return 0;
+    record[sizeof(record)-1]='\n';
+    int fd=open(stream_state,O_WRONLY|O_CREAT|O_CLOEXEC|O_NOFOLLOW,0600);
+    if(fd<0)return 0;
+    ssize_t written=0;
+    while((size_t)written<sizeof(record)){
+        ssize_t n=write(fd,record+(size_t)written,sizeof(record)-(size_t)written);
+        if(n>0){written+=n;continue;}
+        if(n<0&&errno==EINTR)continue;
+        close(fd);return 0;
+    }
+    if(close(fd))return 0;
     if(!stream_announced&&status>=0&&((stream_ready_at&&available>=stream_ready_at)||available==stream_total)){
         const char *name=strrchr(stream_path,'/');
         printf("/CloudMusic/%s\n",name+1);fflush(stdout);stream_announced=1;
