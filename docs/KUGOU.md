@@ -13,7 +13,7 @@
 | 原网易云入口 | 酷狗换源后 |
 | --- | --- |
 | 每日推荐 | **新歌速递**（`newsong_publish`，匿名可用，按 `page` 20 首分页；`ui-daily OFFSET` 仍输出 `page→行`） |
-| 我的歌单（账号，只读） | 需扫码登录：`my-playlists OFFSET` 调 `/v7/get_all_list` 返回该账号自建/收藏的云歌单（过滤收藏专辑）；`my-playlist LISTID:OFFSET` 对自建/「我喜欢」用 `/v4/get_list_all_file_v3`，收藏歌单以 `c<listid>` 标记并优先用源歌单 GID 走 `/pubsongs/v2/get_other_list_file_nofilt`，失败回退 v3。只读，不创建/修改/删除云端歌单。 |
+| 我的歌单（账号，只读） | 需扫码登录：`my-playlists OFFSET` 调 `/v7/get_all_list` 返回该账号自建/收藏的云歌单（过滤收藏专辑）；`my-playlist LISTID:OFFSET` 对自建/「我喜欢」用 `/v4/get_list_all_file_v3`。收藏歌单以 `c<listid>` 标记，先通过 `/v4/get_list_all_file_v3`（`type=1`）读取账号的收藏副本；请求失败或 `total>0` 但无有效行且未到末尾时，再尝试源歌单 GID 的 `/pubsongs/v2/get_other_list_file_nofilt`。若 v3 直接返回空副本（`total==0`），当前显示为空歌单，不保证继续回退。账号歌单仅逐首播放/自动缓存，不提供“缓存全部”批量按钮。只读，不创建/修改/删除云端歌单。 |
 | 热门榜单 | **公开榜单**（`playlists` 返回酷狗榜单列表，`playlist RANKID:OFFSET` 返回该榜单歌曲；TOP500=8888；与账号歌单分开保留） |
 | 喜欢的歌曲 / 红心 | **本机收藏**：`like`/`unlike` 写入 `ACCOUNT/likes`，不写酷狗云端；`favorites` 按 20 首分页读本地元数据 |
 | 发现歌曲 / 搜索 | 酷狗签名搜索（`v2/search/song`，20 首/页，保留 `id  duration_ms  name  artist` 行格式） |
@@ -91,7 +91,7 @@
 `installer/tests`、native/QML 测试（本机无 Qt、无 Linux `cc`，未运行；仅更新了 `tst_daily.qml`、
 `tst_quality.qml`、`tst_session.qml` 与 `test_account_session.c`），以及实机部署验收。
 
-**账号歌单验证范围**：2026-12-30 用设备上已保存的真实登录态、以临时 v8 worker 验证 `/v7/get_all_list`（17 个自建/收藏歌单）、自建/「我喜欢」/收藏歌单歌曲、分页（offset 20）与多个真实歌曲 ID 的取链可用；测试期间发现并修复了 `album_audio_id=0` 应跳过并回退到 `audio_id` 的问题。未逐一验证所有账号、超过 500 个歌单的截断边界、收藏副本为空时的 GID/pubsongs 回退、付费歌曲取链与会员音质、`token` 失效/刷新、风控 20028 与长期稳定性。
+**账号歌单验证范围**：2026-12-30 先用与最终成品同哈希的临时 v8 worker 验证真实登录态，测试期间发现并修复了 `album_audio_id=0` 应跳过并回退到 `audio_id` 的问题；部署后又用设备上已安装的 v8 worker 验证 `/v7/get_all_list`（17 个自建/收藏歌单）、默认收藏/「我喜欢」/自建/收藏歌单歌曲、自建与收藏歌单的分页（含 offset 20 后续页）及多个真实歌曲 ID 的取链可用。未逐一验证所有账号、超过 500 个歌单的截断边界、收藏空副本的 GID/pubsongs 回退、付费歌曲取链与会员音质、`token` 失效/刷新、风控 20028 与长期稳定性。
 
 ## 参考
 
