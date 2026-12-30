@@ -1,14 +1,8 @@
 # zx300-remix
 
-这是面向 Sony Walkman ZX300 系列的社区适配项目。保留 Sony 原生界面，加入网易云音乐、手机蓝牙网络共享、wiliwili，以及可切换的 AstraPod / Rockbox 播放体验。
+这是面向 Sony Walkman ZX300 系列的社区适配项目。保留 Sony 原生界面。基于zx300remix，将网易云音乐替换为酷狗音乐，同时保留歌单功能。
 
 ## 从最新源码安装
-
-**作者 kai-wu-cortex 说明**　[远程 `main` 分支](https://github.com/kai-wu-cortex/zx300-remix/tree/main)已包含 1.3 的全部改动和后续修复。当前和今后的最新源码始终以远程 `main` 为准。
-
-1.3、1.2、1.1、1.0 等 Release 名称只标记当时的打包批次。每次发布都从仓库当时的提交构建，历史附件不会随 `main` 更新。即使源码、清单或工具仍显示旧版本号，也请按完整 Git 提交号判断源码来源。
-
-**请直接使用最新 `main` 源码安装或更新 Remix。** 使用 AI 时，请复制[安装提示词](Agent_Install_Gudie.md#复制给-ai)。如果 AI 找到了历史 Release、标签或旧缓存，应先重新获取远程 `main`，运行 `python3 -B scripts/check_install_source.py` 核对提交，再按同一提交的文档构建。不要下载或运行旧 Remix 安装包。
 
 [AI 调用规则](AGENTS.md) · [源码首装](docs/FIRST_INSTALL.md) · [构建与依赖](docs/BUILD.md) · [更新停滞时的只读检查](docs/UPDATE_STALLED.md)
 
