@@ -3,6 +3,7 @@
 #include <sys/file.h>
 #include <sys/statvfs.h>
 #define OFFLINE NCACHE "/offline"
+#include "cache_resume.h"
 #include "quality.h"
 #ifdef NETEASE_MUSIC_ROOT
 #include "music_publish.h"
@@ -105,7 +106,10 @@ static bool cache_commit_unlocked(int source,const cJSON*song,unsigned bytes){
 #else
  if(ok)ok=json&&cache_write(metapart,json)&&!rename(part,audio)&&cache_write(state,progress)&&!rename(metapart,meta);
 #endif
- free(json);cJSON_Delete(j);unlink(part);unlink(metapart);return ok;
+ free(json);cJSON_Delete(j);unlink(part);unlink(metapart);
+ /* Replacing a cache entry with another quality invalidates its old position. */
+ if(ok)cache_resume_clear(id);
+ return ok;
 }
 static bool cache_commit(int source,const cJSON*song,unsigned bytes){
  if(!cache_directory())return false;int lock=open(OFFLINE "/.write.lock",O_RDWR|O_CREAT|O_NOFOLLOW|O_CLOEXEC,0600);if(lock<0)return false;
@@ -154,7 +158,7 @@ static cJSON*cache_catalog(unsigned offset){
 #endif
 static bool cache_owned_name(const char*n,bool offline){
  char id[24];if(cache_filename(n,".mp3",id)||cache_filename(n,".mp3.state",id)||cache_filename(n,".mp3.state.next",id)||cache_filename(n,".md5",id))return true;
- if(offline){if(cache_filename(n,".json",id))return true;const char*p=strstr(n,".part.");if(p&&p>n&&(size_t)(p-n)<=24){char base[32];memcpy(base,n,p-n);base[p-n]=0;if(cache_id(base)||cache_filename(base,".json",id)||cache_filename(base,".state",id))return p[6]&&strspn(p+6,"0123456789")==strlen(p+6);}return false;}
+ if(offline){if(cache_filename(n,".json",id)||cache_filename(n,".pos",id))return true;const char*p=strstr(n,".part.");if(p&&p>n&&(size_t)(p-n)<=24){char base[32];memcpy(base,n,p-n);base[p-n]=0;if(cache_id(base)||cache_filename(base,".json",id)||cache_filename(base,".state",id))return p[6]&&strspn(p+6,"0123456789")==strlen(p+6);}return false;}
  if(strncmp(n,"stream-",7))return false;const char*p=strchr(n+7,'-');if(!p||p-n-7<1||p-n-7>18)return false;memcpy(id,n+7,p-n-7);id[p-n-7]=0;if(!cache_id(id))return false;p++;size_t z=strspn(p,"0123456789");return z&&(!strcmp(p+z,".mp3")||!strcmp(p+z,".mp3.state")||!strcmp(p+z,".mp3.state.next")||!strcmp(p+z,".mp3.quality")||!strcmp(p+z,".mp3.ranges")||!strcmp(p+z,".mp3.ranges.next")||!strcmp(p+z,".mp3.request")||!strcmp(p+z,".mp3.request.next"));
 }
 static int cache_clean_files(const char*path,bool offline,bool temporary){

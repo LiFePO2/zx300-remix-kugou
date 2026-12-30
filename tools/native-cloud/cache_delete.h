@@ -17,9 +17,10 @@ static bool cache_delete_one(const char *id){
     cJSON *meta=cache_metadata(id);
     if(!meta)return false;
     double expected=cJSON_GetObjectItem(meta,"bytes")->valuedouble;
-    char key[512],path[540],state[540],record[512],legacy[512],marker[512];
+    char key[512],path[540],state[540],record[512],position[540],legacy[512],marker[512];
     snprintf(key,sizeof(key),OFFLINE "/%s.mp3",id);
     snprintf(state,sizeof(state),"%s.state",key);
+    snprintf(position,sizeof(position),OFFLINE "/%s.pos",id);
     snprintf(record,sizeof(record),OFFLINE "/%s.json",id);
 #ifdef NETEASE_MUSIC_ROOT
     int fd=library_resolve(key,path,sizeof(path));
@@ -62,8 +63,9 @@ static bool cache_delete_one(const char *id){
              current.st_size==opened.st_size&&!unlink(path);
     close(fd);
     if(!ok)return false;
-    int a=unlink(state),b=unlink(record);
-    return !a&&!b;
+    int a=unlink(state),b=unlink(record),c=unlink(position);
+    if(c&&errno==ENOENT)c=0;
+    return !a&&!b&&!c;
 }
 static cJSON *cache_delete_selected(const cJSON *ids,unsigned offset,const char *playing,const char *prefetch){
     if(!cache_selection_valid(ids)||!cache_directory())return NULL;

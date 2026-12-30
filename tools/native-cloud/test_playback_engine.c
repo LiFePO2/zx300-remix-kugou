@@ -29,6 +29,7 @@
 #else
 #include <sys/wait.h>
 #endif
+#include "cache_resume.h"
 
 static uint64_t tick;
 static unsigned descriptors, advances, reconnects;
@@ -139,6 +140,7 @@ static bool pcm4_mode_write(const char *text){
 }
 #define ZX_PCM4_MODE_TEST
 #include "decoder_transport.h"
+#include "playback_resume.h"
 #include "playback_recovery.h"
 static bool simulated_flac;
 static bool native_flac_prefix(const char *path){assert(!strcmp(path,native.stream_path));return simulated_flac;}
