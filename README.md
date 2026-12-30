@@ -2,7 +2,7 @@
 
 这是面向 Sony Walkman ZX300 系列的社区适配项目。保留 Sony 原生界面。基于zx300remix，将网易云音乐替换为酷狗音乐，同时保留歌单功能。
 
-> **本仓库是酷狗版 fork**：基于 [kai-wu-cortex/zx300-remix](https://github.com/kai-wu-cortex/zx300-remix) 的真实 `main` 历史继续开发，在上游提交 `8166383` 之上增加了酷狗音乐换源、TF 卡缓存、断点续播、蓝牙 MSS 调优、返回键自适应反色、账号只读歌单与加大键盘等改动。本仓库的 `main`、`v8` 标签和 Releases 属于酷狗版 fork；上游作者的远程 `main` 仍是原版 Remix 的官方源码。以下上游作者的说明与许可以上游项目为准。
+> **本仓库是酷狗版 fork**：基于 [kai-wu-cortex/zx300-remix](https://github.com/kai-wu-cortex/zx300-remix) 的真实 `main` 历史继续开发，保留上游架构、wiliwili 与可切换的 AstraPod / Rockbox 播放体验；本 fork 增加了酷狗音乐换源、TF 卡缓存、断点续播、蓝牙 MSS 调优、返回键自适应反色、账号只读歌单与加大键盘等改动。本仓库的 `main`、`v8` 标签和 Releases 属于酷狗版 fork；上游作者的远程 `main` 仍是原版 Remix 的官方源码，上游许可与说明以上游项目为准。
 
 ## 从最新源码安装
 

@@ -1,5 +1,7 @@
 # 用 AI 从最新源码安装 ZX300 Remix
 
+> **本 fork 范围说明**：以下为上游作者原文，指定的是上游官方 `kai-wu-cortex/zx300-remix` 的 `main`。本目录是酷狗版 fork；不要直接把下面“复制给 AI”的官方 URL 提示词用于本 fork，否则会安装不带酷狗定制的上游原版。安装本 fork 的酷狗版前，先读本仓库 `README.md`、根目录 `AGENTS.md` 的 fork 范围说明与对应 Release 说明，核对精确标签、源码和成品；现有 Remix 设备不得用完整首装覆盖，原厂首装仍需要独立的匹配校验和用户明确授权。仅为上游原版安装或咨询时使用以下原文。
+
 **作者 kai-wu-cortex 指定 [main](https://github.com/kai-wu-cortex/zx300-remix/tree/main) 为最新源码的唯一入口。** 当前源码已包含 1.3 的全部改动，今后的更新也以远程 `main` 为准。1.3、1.2、1.1、1.0 等 Release 名称只代表当时的打包批次。仓库中保留的旧版本字段用于兼容或历史记录，不能用来选择下载版本。
 
 ## 复制给 AI

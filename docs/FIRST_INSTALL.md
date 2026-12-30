@@ -1,5 +1,7 @@
 # ZX300 Remix 源码首装
 
+> **fork 范围说明**：本文保留上游原版流程，入口指上游官方 `kai-wu-cortex/zx300-remix` 的 `main`，产物须由同一提交重新构建并核对。本 fork 的 v8 预构建成品来自已验收标签 `v8-build-source`，不等同于用当前 fork `main` 重新构建；不能把针对上游 `main` 的 `check_install_source.py` 检查结果套用于本 fork，也不要在已有 Remix 设备上直接执行本文首装。安装本 fork 前先阅读根目录 `AGENTS.md`、`README.md` 与对应 Release 说明；仅安装上游原版时按以下原文执行。
+
 安装入口为 [kai-wu-cortex/zx300-remix 的 main](https://github.com/kai-wu-cortex/zx300-remix/tree/main)。它已包含 1.3 的全部改动。今后的源码也以远程 `main` 为准。请先阅读[AI 调用规则](../AGENTS.md)和[源码核对步骤](../Agent_Install_Gudie.md)，不要下载旧 Remix Release。
 
 ## 先判断是否适用
