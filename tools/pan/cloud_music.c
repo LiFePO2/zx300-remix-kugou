@@ -537,7 +537,7 @@ static int fetch(const char *url,struct sink *s,long seconds){
     s->retryable=false;s->resume_at=s->file&&s->md5?s->size:0;s->http_status=0;s->range_ok=false;
     curl_easy_setopt(c,CURLOPT_URL,url);
 #ifndef CLOUD_HOST_TEST
-    pan_download_socket(c,stream_flac&&s->file&&s->md5);
+    pan_download_socket(c,s->file&&s->md5);
 #endif
     if(request_is_post||request_post){
         curl_easy_setopt(c,CURLOPT_POST,1L);

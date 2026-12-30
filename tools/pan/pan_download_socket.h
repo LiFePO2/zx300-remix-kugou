@@ -8,25 +8,31 @@
 #include <sys/socket.h>
 #endif
 
+/* 960 data bytes keep one TCP segment (IPv4 + TCP timestamps + compressed
+ * BNEP + L2CAP) inside the controller's 1021-byte ACL packet. Device
+ * benchmarks on MiPhone 13 PAN: 960 sustained ~218-226 kB/s; default/no MSS,
+ * 512, 768, 1200 and 1460 were slower, and extra SO_RCVBUF had no gain.
+ * Apply the hint to every audio transfer, not only FLAC. It remains a hint:
+ * a kernel rejecting it must not interrupt the download or retry. */
+#define ZX_PAN_AUDIO_MSS 960
+
 #ifdef TCP_MAXSEG
-static int pan_flac_sockopt(void *unused,curl_socket_t fd,curlsocktype purpose) {
+static int pan_audio_sockopt(void *unused,curl_socket_t fd,curlsocktype purpose) {
     (void)unused;
     if (purpose==CURLSOCKTYPE_IPCXN) {
-        /* Advertise the tested receive MSS before the SYN. This is a hint:
-         * a kernel rejecting it must not interrupt the download or retry. */
-        const int mss=960;
+        const int mss=ZX_PAN_AUDIO_MSS;
         (void)setsockopt(fd,IPPROTO_TCP,TCP_MAXSEG,&mss,sizeof(mss));
     }
     return CURL_SOCKOPT_OK;
 }
 #endif
 
-static inline void pan_download_socket(CURL *c,int flac_audio) {
+static inline void pan_download_socket(CURL *c,int audio_transfer) {
     if (curl_easy_setopt(c,CURLOPT_INTERFACE,"bnep0")!=CURLE_OK) return;
 #ifdef TCP_MAXSEG
-    if (flac_audio) (void)curl_easy_setopt(c,CURLOPT_SOCKOPTFUNCTION,pan_flac_sockopt);
+    if (audio_transfer) (void)curl_easy_setopt(c,CURLOPT_SOCKOPTFUNCTION,pan_audio_sockopt);
 #else
-    (void)flac_audio;
+    (void)audio_transfer;
 #endif
 }
 #endif

@@ -77,7 +77,9 @@ static int fetch_ranges(const char*url,FILE*file,size_t total){
  const uint64_t deadline=range_clock()+range_budget_ms(total);
  curl_easy_setopt(c,CURLOPT_URL,url);
 #ifndef CLOUD_HOST_TEST
- pan_download_socket(c,stream_flac);
+ /* All progressive streams are audio: MP3 uses the same PAN and benefits
+  * from the 1021-byte ACL fit as FLAC. */
+ pan_download_socket(c,1);
 #endif
  curl_easy_setopt(c,CURLOPT_PROXY,"");curl_easy_setopt(c,CURLOPT_PROTOCOLS_STR,"https");
  curl_easy_setopt(c,CURLOPT_FOLLOWLOCATION,0L);curl_easy_setopt(c,CURLOPT_SSL_VERIFYPEER,1L);curl_easy_setopt(c,CURLOPT_SSL_VERIFYHOST,2L);
