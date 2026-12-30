@@ -352,6 +352,8 @@ static const char*native_error(const char*s){
  if(strstr(s,"sony_audio_active"))return "当前为蓝牙耳机模式，请在音频输出中切回有线模式后联网";
  if(strstr(s,"sony_audio_unavailable"))return "Sony 蓝牙服务尚未恢复，请返回 Sony 设置检查蓝牙";
  if(strstr(s,"login_required"))return "请先登录酷狗音乐";
+ if(strstr(s,"account_playlist_rate_limited"))return "账号歌单请求过于频繁，请稍后再试";
+ if(strstr(s,"account_playlist_unavailable"))return "读取账号歌单失败，请检查网络，或退出后重新扫码登录";
  if(strstr(s,"not_available"))return "该歌曲暂无可用音源或需要相应播放权限";
  if(strstr(s,"no_lyrics"))return "这首歌暂无歌词";
  if(strstr(s,"qr_expired"))return "二维码已过期，请重新获取";

@@ -89,6 +89,7 @@ static int cloud_rename(const char *oldpath,const char *newpath){
 #include <signal.h>
 #include <stdbool.h>
 #include <strings.h>
+#include "kugou_cloud_playlist.h"
 
 #ifndef ROOT
 #define ROOT "/tmp/zx300-pan-r22"
@@ -1154,6 +1155,160 @@ static int cmd_rank_songs(const char *arg){
 }
 
 /* ------------------------------------------------------------------ */
+/* Signed-in Kugou account playlists (read-only, appid 1005 session)   */
+/* ------------------------------------------------------------------ */
+static const char *cloudlist_error(const cJSON *j){
+    long code=(long)jnum(j,"error_code");if(!code)code=(long)jnum(j,"errcode");
+    if(code==20017||code==20018)return "login_required";
+    if(code==20028||code==1002)return "account_playlist_rate_limited";
+    return "account_playlist_unavailable";
+}
+static cJSON *fetch_all_cloud_lists(const char *token,const char *userid){
+    cJSON *body=cJSON_CreateObject();if(!body){err="account_playlist_unavailable";return NULL;}
+    cJSON_AddStringToObject(body,"userid",userid);
+    cJSON_AddStringToObject(body,"token",token);
+    cJSON_AddNumberToObject(body,"total_ver",979);
+    cJSON_AddNumberToObject(body,"type",2);
+    cJSON_AddNumberToObject(body,"page",1);
+    cJSON_AddNumberToObject(body,"pagesize",500);
+    char *jsbody=cJSON_PrintUnformatted(body);cJSON_Delete(body);
+    if(!jsbody){err="account_playlist_unavailable";return NULL;}
+    struct kvs p={0};kg_defaults(&p);kv_num(&p,"plat",1);kv_set(&p,"userid",userid);kv_set(&p,"token",token);
+    struct sink s={.max=META_MAX};
+    int ok=kg_api(KG_GATEWAY,"/v7/get_all_list","POST",&p,jsbody,KG_SALT_ANDROID,"cloudlist.service.kugou.com",
+                  NULL,"application/json;charset=utf-8",&s,35);
+    kv_free(&p);free(jsbody);
+    cJSON *j=ok?parse_reply(&s):NULL;free(s.data);
+    if(!ok||!j){if(j)cJSON_Delete(j);err="account_playlist_unavailable";return NULL;}
+    if(jnum(j,"status")!=1||jnum(j,"error_code")!=0){err=cloudlist_error(j);cJSON_Delete(j);return NULL;}
+    return j;
+}
+static cJSON *fetch_cloudlist_songs(const char *listid,int type,unsigned offset,const char *token,const char *userid){
+    cJSON *body=cJSON_CreateObject();if(!body){err="account_playlist_unavailable";return NULL;}
+    cJSON_AddStringToObject(body,"listid",listid);
+    cJSON_AddStringToObject(body,"userid",userid);
+    cJSON_AddNumberToObject(body,"type",type);
+    cJSON_AddNumberToObject(body,"page",(double)(offset/20u+1u));
+    cJSON_AddNumberToObject(body,"pagesize",20);
+    cJSON_AddNumberToObject(body,"area_code",1);
+    cJSON_AddNumberToObject(body,"allplatform",1);
+    cJSON_AddNumberToObject(body,"show_cover",1);
+    cJSON_AddStringToObject(body,"token",token);
+    char *jsbody=cJSON_PrintUnformatted(body);cJSON_Delete(body);
+    if(!jsbody){err="account_playlist_unavailable";return NULL;}
+    struct kvs p={0};kg_defaults(&p);kv_num(&p,"plat",1);kv_set(&p,"userid",userid);kv_set(&p,"token",token);
+    struct sink s={.max=META_MAX};
+    int ok=kg_api(KG_GATEWAY,"/v4/get_list_all_file_v3","POST",&p,jsbody,KG_SALT_ANDROID,"cloudlist.service.kugou.com",
+                  NULL,"application/json;charset=utf-8",&s,35);
+    kv_free(&p);free(jsbody);
+    cJSON *j=ok?parse_reply(&s):NULL;free(s.data);
+    if(!ok||!j){if(j)cJSON_Delete(j);err="account_playlist_unavailable";return NULL;}
+    if(jnum(j,"status")!=1||jnum(j,"error_code")!=0){err=cloudlist_error(j);cJSON_Delete(j);return NULL;}
+    return j;
+}
+static cJSON *fetch_collected_playlist_songs(const char *gid,unsigned offset,const char *token,const char *userid){
+    struct kvs p={0};kg_defaults(&p);
+    kv_num(&p,"plat",1);kv_num(&p,"area_code",1);kv_num(&p,"begin_idx",(long long)offset);
+    kv_num(&p,"type",1);kv_num(&p,"mode",1);kv_num(&p,"personal_switch",1);
+    kv_set(&p,"extend_fields","abtags,hot_cmt,popularization");kv_num(&p,"pagesize",20);
+    kv_set(&p,"global_collection_id",gid);kv_set(&p,"token",token);kv_set(&p,"userid",userid);
+    struct sink s={.max=META_MAX};
+    int ok=kg_api(KG_GATEWAY,"/pubsongs/v2/get_other_list_file_nofilt","GET",&p,NULL,KG_SALT_ANDROID,
+                  "pubsongs.kugou.com",NULL,NULL,&s,35);
+    kv_free(&p);
+    cJSON *j=ok?parse_reply(&s):NULL;free(s.data);
+    if(!ok||!j){if(j)cJSON_Delete(j);err="account_playlist_unavailable";return NULL;}
+    if(jnum(j,"status")!=1||jnum(j,"error_code")!=0){err=cloudlist_error(j);cJSON_Delete(j);return NULL;}
+    return j;
+}
+static int emit_cloud_songs(const struct kua_song *rows,unsigned n){
+    for(unsigned i=0;i<n;i++){
+        const struct kua_song *r=&rows[i];
+        if(!is_numeric_id(r->id)||!r->name[0]||!is_hex32(r->hash))continue;
+        struct song_info si;memset(&si,0,sizeof(si));
+        snprintf(si.id,sizeof(si.id),"%s",r->id);
+        snprintf(si.name,sizeof(si.name),"%s",r->name);
+        snprintf(si.artist,sizeof(si.artist),"%s",r->artist[0]?r->artist:"未知歌手");
+        snprintf(si.album,sizeof(si.album),"%s",r->album);
+        snprintf(si.cover,sizeof(si.cover),"%s",r->cover);
+        snprintf(si.hash,sizeof(si.hash),"%s",r->hash);
+        snprintf(si.hash320,sizeof(si.hash320),"%s",r->hash320);
+        snprintf(si.hashflac,sizeof(si.hashflac),"%s",r->hashflac);
+        snprintf(si.hashhigh,sizeof(si.hashhigh),"%s",r->hashhigh);
+        snprintf(si.hashsuper,sizeof(si.hashsuper),"%s",r->hashsuper);
+        snprintf(si.album_id,sizeof(si.album_id),"%s",r->album_id);
+        si.duration_ms=r->duration_ms;si.privilege=r->privilege;si.paytype=r->paytype;
+        save_song_meta(&si);
+        printf("%s\t%ld\t",si.id,si.duration_ms);field(si.name);putchar('\t');field(si.artist);putchar('\n');
+    }
+    return 1;
+}
+static int cmd_my_playlists(const char *arg){
+    char *end;unsigned long offset=strtoul(arg,&end,10);
+    if(!*arg||*end||offset>100000){err="invalid_offset";return 0;}
+    char token[CLOUD_TOKEN_MAX+1]={0},uid[CLOUD_USERID_MAX+1]={0};
+    if(!private_read("token",token,sizeof(token))||!valid_token(token)||
+       !private_read("userid",uid,sizeof(uid))||!valid_userid(uid)){err="login_required";return 0;}
+    cJSON *j=fetch_all_cloud_lists(token,uid);if(!j)return 0;
+    struct kua_playlist rows[20];unsigned total=0;
+    unsigned n=kua_playlists(j,(unsigned)offset,20,rows,20,&total);
+    cJSON_Delete(j);
+    printf("page\t%lu\t%u\n",offset,total);
+    for(unsigned i=0;i<n;i++){
+        /* Prefix collected playlists; detail uses their source GID when available. */
+        printf("%s%s\t%ld\t",rows[i].type==1?"c":"",rows[i].id,rows[i].count);
+        field(rows[i].name);putchar('\t');field(rows[i].kind);putchar('\n');
+    }
+    return 1;
+}
+static int find_collected_gid(const char *token,const char *userid,const char *listid,char *gid,size_t cap){
+    gid[0]=0;
+    cJSON *j=fetch_all_cloud_lists(token,userid);if(!j)return 0;
+    struct kua_playlist rows[500];unsigned total=0;
+    unsigned n=kua_playlists(j,0,500,rows,500,&total);cJSON_Delete(j);
+    for(unsigned i=0;i<n;i++)if(!strcmp(rows[i].id,listid)&&rows[i].type==1&&rows[i].gid[0]){
+        snprintf(gid,cap,"%s",rows[i].gid);return 1;
+    }
+    return 0;
+}
+static int cmd_my_playlist(const char *arg){
+    char idbuf[32];const char *colon=strchr(arg,':');if(!colon||(size_t)(colon-arg)>=sizeof(idbuf)){err="invalid_playlist";return 0;}
+    memcpy(idbuf,arg,(size_t)(colon-arg));idbuf[(size_t)(colon-arg)]=0;
+    char *end;unsigned long offset=strtoul(colon+1,&end,10);
+    if(!colon[1]||*end||offset>100000||offset%20){err="invalid_offset";return 0;}
+    bool collected=idbuf[0]=='c'||idbuf[0]=='C';const char *listid=idbuf+(collected?1:0);
+    if(!is_numeric_id(listid)){err="invalid_playlist";return 0;}
+    char token[CLOUD_TOKEN_MAX+1]={0},uid[CLOUD_USERID_MAX+1]={0};
+    if(!private_read("token",token,sizeof(token))||!valid_token(token)||
+       !private_read("userid",uid,sizeof(uid))||!valid_userid(uid)){err="login_required";return 0;}
+    struct kua_song rows[20];unsigned n=0,total=0;cJSON *j=NULL;
+    if(collected){
+        /* App cloud copies usually contain the collected songs directly. */
+        j=fetch_cloudlist_songs(listid,1,(unsigned)offset,token,uid);
+        if(j){
+            n=kua_songs(j,(unsigned)offset,rows,20,&total);cJSON_Delete(j);j=NULL;
+            if(n||total==0||(unsigned)offset>=total)goto output;
+        }
+        /* Some accounts keep an empty local copy: resolve the source GID. */
+        char gid[128]={0};
+        if(find_collected_gid(token,uid,listid,gid,sizeof(gid))){
+            cJSON *c=fetch_collected_playlist_songs(gid,(unsigned)offset,token,uid);
+            if(c){
+                n=kua_songs(c,(unsigned)offset,rows,20,&total);cJSON_Delete(c);
+                if(n||(!total&&offset==0))goto output;
+            }
+        }
+    }else j=fetch_cloudlist_songs(listid,0,(unsigned)offset,token,uid);
+    if(!j)return 0;
+    n=kua_songs(j,(unsigned)offset,rows,20,&total);cJSON_Delete(j);
+output:
+    if(!total&&n)total=(unsigned)offset+n;
+    printf("page\t%lu\t%u\n",offset,total);
+    emit_cloud_songs(rows,n);
+    return 1;
+}
+
+/* ------------------------------------------------------------------ */
 /* Lyrics                                                              */
 /* ------------------------------------------------------------------ */
 static int cmd_lyrics(const char *id){
@@ -1505,7 +1660,7 @@ int main(int argc,char **argv){
         if(parent==1||prctl(PR_SET_PDEATHSIG,SIGTERM)||getppid()!=parent)return 1;
     }
 #endif
-    int account_cmd=argc==3&&(!strcmp(argv[1],"login")||!strcmp(argv[1],"login-poll")||!strcmp(argv[1],"account")||!strcmp(argv[1],"logout")||!strcmp(argv[1],"favorites")||!strcmp(argv[1],"daily")||!strcmp(argv[1],"playlists")||!strcmp(argv[1],"playlist")||!strcmp(argv[1],"like")||!strcmp(argv[1],"unlike")||!strcmp(argv[1],"liked")||!strcmp(argv[1],"verify"));
+    int account_cmd=argc==3&&(!strcmp(argv[1],"login")||!strcmp(argv[1],"login-poll")||!strcmp(argv[1],"account")||!strcmp(argv[1],"logout")||!strcmp(argv[1],"favorites")||!strcmp(argv[1],"my-playlists")||!strcmp(argv[1],"my-playlist")||!strcmp(argv[1],"daily")||!strcmp(argv[1],"playlists")||!strcmp(argv[1],"playlist")||!strcmp(argv[1],"like")||!strcmp(argv[1],"unlike")||!strcmp(argv[1],"liked")||!strcmp(argv[1],"verify"));
     int is_lyrics=argc==3&&!strcmp(argv[1],"lyrics");
     int is_art=argc==3&&!strcmp(argv[1],"art");
     int is_search=argc==3&&!strcmp(argv[1],"search");
@@ -1543,6 +1698,8 @@ int main(int argc,char **argv){
     else if(!strcmp(argv[1],"login-poll"))ok=cmd_login_poll();
     else if(!strcmp(argv[1],"account"))ok=cmd_account_profile();
     else if(!strcmp(argv[1],"favorites"))ok=cmd_favorites(argv[2]);
+    else if(!strcmp(argv[1],"my-playlists"))ok=cmd_my_playlists(argv[2]);
+    else if(!strcmp(argv[1],"my-playlist"))ok=cmd_my_playlist(argv[2]);
     else if(!strcmp(argv[1],"daily"))ok=cmd_daily(argv[2]);
     else if(!strcmp(argv[1],"playlists"))ok=cmd_charts_list(argv[2]);
     else if(!strcmp(argv[1],"playlist"))ok=cmd_rank_songs(argv[2]);

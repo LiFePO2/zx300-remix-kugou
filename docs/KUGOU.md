@@ -13,7 +13,8 @@
 | 原网易云入口 | 酷狗换源后 |
 | --- | --- |
 | 每日推荐 | **新歌速递**（`newsong_publish`，匿名可用，按 `page` 20 首分页；`ui-daily OFFSET` 仍输出 `page→行`） |
-| 我的歌单 | **热门榜单**（`playlists` 返回酷狗榜单列表，`playlist RANKID:OFFSET` 返回该榜单歌曲；TOP500=8888） |
+| 我的歌单（账号，只读） | 需扫码登录：`my-playlists OFFSET` 调 `/v7/get_all_list` 返回该账号自建/收藏的云歌单（过滤收藏专辑）；`my-playlist LISTID:OFFSET` 对自建/「我喜欢」用 `/v4/get_list_all_file_v3`，收藏歌单以 `c<listid>` 标记并优先用源歌单 GID 走 `/pubsongs/v2/get_other_list_file_nofilt`，失败回退 v3。只读，不创建/修改/删除云端歌单。 |
+| 热门榜单 | **公开榜单**（`playlists` 返回酷狗榜单列表，`playlist RANKID:OFFSET` 返回该榜单歌曲；TOP500=8888；与账号歌单分开保留） |
 | 喜欢的歌曲 / 红心 | **本机收藏**：`like`/`unlike` 写入 `ACCOUNT/likes`，不写酷狗云端；`favorites` 按 20 首分页读本地元数据 |
 | 发现歌曲 / 搜索 | 酷狗签名搜索（`v2/search/song`，20 首/页，保留 `id  duration_ms  name  artist` 行格式） |
 | 二维码登录 | 酷狗 App 扫码：`login` 输出 `qr https://h5.kugou.com/apps/loginQRCode/html/index.html?qrcode=<key>`；`login-poll` 将酷狗状态映射为 801 等待 / 802 已扫待确认 / 803 成功 / 800 过期 |
@@ -90,7 +91,7 @@
 `installer/tests`、native/QML 测试（本机无 Qt、无 Linux `cc`，未运行；仅更新了 `tst_daily.qml`、
 `tst_quality.qml`、`tst_session.qml` 与 `test_account_session.c`），以及实机部署验收。
 
-**未实测的酷狗能力**：真实账号扫码后的付费歌曲取链与会员音质、`token` 失效/刷新、风控 20028、长期稳定性。
+**账号歌单验证范围**：2026-12-30 用设备上已保存的真实登录态、以临时 v8 worker 验证 `/v7/get_all_list`（17 个自建/收藏歌单）、自建/「我喜欢」/收藏歌单歌曲、分页（offset 20）与多个真实歌曲 ID 的取链可用；测试期间发现并修复了 `album_audio_id=0` 应跳过并回退到 `audio_id` 的问题。未逐一验证所有账号、超过 500 个歌单的截断边界、收藏副本为空时的 GID/pubsongs 回退、付费歌曲取链与会员音质、`token` 失效/刷新、风控 20028 与长期稳定性。
 
 ## 参考
 
