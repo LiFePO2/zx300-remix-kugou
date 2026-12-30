@@ -59,7 +59,7 @@ static void account_result(struct account_session *s,const char *kind,bool ok,
     if(!ok){
         /* The daily worker checks the current profile. Only an explicit
          * rejection of a saved login counts as expiry, never an outage. */
-        if((!strcmp(kind,"account")||(s->saved&&!strcmp(kind,"daily")))&&
+        if((!strcmp(kind,"account")||(s->saved&&(!strcmp(kind,"daily")||!strcmp(kind,"my-playlists")||!strcmp(kind,"my-playlist"))))&&
            strstr(error,"error=login_required"))s->expired=true;
         return;
     }

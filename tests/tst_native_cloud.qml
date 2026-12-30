@@ -166,4 +166,38 @@ Item {
    verify(findChild(app,"CloudCoverFade")!==null,"returning to the Canvas path restores its cover");
   }
  }
+ TestCase {
+  name:"NativeCloudV8AccountAndKeyboard";when:windowShown
+  function resetV8(){app.keyboard=false;app.coverMode=false;app.page="search";app.listing="";app.rows=[];app.offset=0;app.total=0;app.numbers=false;app.sessionData={player:{volume:31},queue:[]};}
+  function init(){resetV8();}
+  function cleanup(){resetV8();}
+  function test_keyboard_grown_to_easier_targets(){
+   app.keyboard=true;wait(30);
+   var panel=findChild(app,"CloudKeyboard");verify(panel,"keyboard panel exists");
+   compare(panel.y,270);compare(panel.height,530);verify(panel.y+panel.height<=800);
+   var key=findChild(app,"CloudKey_q");verify(key,"letter key exists");
+   compare(key.parent.width,46);compare(key.parent.height,66);
+   var big=false;for(var i=0;i<key.parent.children.length;i++){
+    var c=key.parent.children[i];if(c.font&&c.font.pixelSize>=30)big=true;
+   }
+   verify(big,"letter glyph is enlarged");
+   var cand=findChild(app,"CloudCandidate1");verify(cand);compare(cand.parent.height,68);
+   var ctl=findChild(app,"CloudKeyboardControl4");verify(ctl);compare(ctl.parent.height,78);verify(ctl.parent.width>=82);
+   var hide=findChild(app,"CloudKeyboardHide");verify(hide);compare(hide.parent.height,54);
+   var comp=findChild(app,"CloudComposition");verify(comp);compare(comp.font.pixelSize,26);
+   app.keyboard=false;
+  }
+  function test_account_playlist_rows_allow_collected_marker(){
+   app.parseRows("page\t0\t3\n10001\t12\t通勤歌单\t自建歌单\nc20001\t20\t收藏歌单\t收藏歌单\nbad\t1\t忽略\t忽略\n");
+   compare(app.total,3);compare(app.offset,0);compare(app.rows.length,2);
+   compare(app.rows[0].id,"10001");compare(app.rows[0].duration,12);compare(app.rows[0].name,"通勤歌单");
+   compare(app.rows[1].id,"c20001");compare(app.rows[1].artist,"收藏歌单");
+  }
+  function test_library_exposes_account_playlists_entry(){
+   app.page="library";wait(20);
+   var entry=findChild(app,"CloudLibrary_my-playlists");verify(entry,"library keeps a dedicated My Playlists entry");
+   var fav=findChild(app,"CloudLibrary_favorites");verify(fav,"local favorites remain separate");
+   var charts=findChild(app,"CloudLibrary_playlists");verify(charts,"public charts remain separate");
+  }
+ }
 }
