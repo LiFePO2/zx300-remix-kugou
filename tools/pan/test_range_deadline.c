@@ -86,7 +86,7 @@ int main(int argc,char**argv){
  FILE *f=fopen(stream_path,"w+b");assert(f);
  /* A small file retains the half-hour budget. Retries share the same clock. */
  assert(!fetch_ranges("fixture",f,1024));
- assert(!sockopt_cb); /* MP3 */
+ assert(sockopt_cb); /* All progressive streams, MP3 included, use the audio MSS. */
  assert(connect_s==15&&low_speed==512&&low_time==20);
  assert(attempts==8&&budgets[0]==1800000);
  for(unsigned i=1;i<8;i++)assert(budgets[i]==budgets[i-1]-1037);

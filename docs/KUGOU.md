@@ -65,6 +65,7 @@
 - 校验通过的完整歌曲按原逻辑写入 TF 卡 `MUSIC/Kugou/` 并在 ID3v2.4 `PRIV` / FLAC comment 写入 `KUGOU_ID=<id>`
   （原 `NETEASE_ID` 改为 `KUGOU_ID`；文件扩展名仍按 MP3/FLAC 判断）。
 - 离线、Sony 蓝牙仅缓存模式、清除临时缓存、删除已缓存歌曲等行为不变。
+- 蓝牙热点上的 960 字节 TCP MSS 调优覆盖 MP3/FLAC 的渐进播放及整曲缓存，不再仅限 FLAC 流式；真机同曲对照中默认 MSS 的 MP3 约 100–165 KB/s、960 字节 MSS 稳定约 191–208 KB/s（整段链路含协议开销约 1.8 Mbps），见 `cloud-source-quality.md`。
 
 ## 构建
 
