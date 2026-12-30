@@ -362,6 +362,26 @@ Rectangle {
  readonly property color accent:"#9ce5d3"
  readonly property color surface:menuSurface
  readonly property color muted:"#b2adbf"
+ // Relative luminance of the raw artwork directly behind CloudNavBack once the
+ // player is settled: the icon sits on the cover itself, not on the wash/tint.
+ // primary (#f8f7fc) and baseInk (#201e2a) have equal contrast near 0.205, so
+ // light local artwork takes dark ink while darker artwork keeps the white icon.
+ function colorChannel(v){v=v/255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);}
+ function navBackNeedsDarkInk(r,g,b){
+  var luminance=0.2126*colorChannel(r)+0.7152*colorChannel(g)+0.0722*colorChannel(b);
+  return luminance>0.205;
+ }
+ // Both cover paths feed the same 16x16 sample of the raw jacket. The icon
+ // covers screen x=12..60, y=18..66 (local y=42..90 when the lyrics page lifts
+ // the cover 24px), inside the first 90x90px = top-left 3x3 cells. Only that
+ // corner decides the ink: a dark corner on an otherwise bright cover keeps
+ // the light icon, and a bright corner on a dark cover still takes dark ink.
+ function navBackLocalSample(pixels,size){
+  if(!pixels||!size||size<3||pixels.length<size*size*4)return false;
+  var r=0,g=0,b=0;
+  for(var y=0;y<3;y++)for(var x=0;x<3;x++){var at=(y*size+x)*4;r+=pixels[at];g+=pixels[at+1];b+=pixels[at+2];}
+  return navBackNeedsDarkInk(r/9,g/9,b/9);
+ }
  function deviceFont(){var families=Qt.fontFamilies();for(var i=0;i<families.length;i++)if(families[i]==="DFHeiW5-A-SONY")return families[i];return "sans-serif";}
  FontLoader {id:completeFont;source:deviceFont()==="DFHeiW5-A-SONY"?"file:///system/vendor/sony/fonts-zx300/NotoSansCJKsc-Regular.otf":""}
  property string uiFont:completeFont.status===FontLoader.Ready?completeFont.name:deviceFont()
@@ -568,6 +588,22 @@ Rectangle {
  property int artThumbnailSize:128
  readonly property color playerBase:"#202020"
  property color mediaTint:"#454545"
+ property bool navBackLightSample:false
+ property string navBackLightArtwork:""
+ // The jacket must actually be drawn below the icon before dark ink is used:
+ // the Canvas cover reports its painted artwork, and a bounded Image must have
+ // decoded the matching artwork under a valid health budget.
+ readonly property bool navBackCoverShown:!boundedArtwork?
+                                           !!(coverFadeLoader.item&&coverFadeLoader.item.visible&&
+                                              coverFadeLoader.item.shownArtwork===art(song.id)):
+                                           !!(catalogCover.visible&&catalogCover.status===Image.Ready&&
+                                              catalogCover.pressure<2&&catalogCover.targetArt===art(song.id))
+ // Use dark ink only while the current jacket is settled under the icon and
+ // the sample belongs to its exact URL. Transitions, unloaded covers, stale
+ // samples and non-media pages keep primary; both cover paths share the sample.
+ readonly property bool navBackOnLight:mediaPage&&playerReveal>=0.99&&navBackCoverShown&&navBackLightSample&&
+                                           navBackLightArtwork!==""&&navBackLightArtwork===art(song.id)
+ readonly property color navBackInk:navBackOnLight?baseInk:primary
  property int waveStartIndex:0
  function openFlow(){
   if(catalogJob)return;
@@ -1213,7 +1249,7 @@ Rectangle {
    }
   }
  }
- Loader {active:app.visible&&!app.boundedArtwork;sourceComponent:Component {
+ Loader {id:coverFadeLoader;active:app.visible&&!app.boundedArtwork;sourceComponent:Component {
  Canvas {id:coverFade;objectName:"CloudCoverFade";x:34*(1-playerReveal);y:capsuleOriginY*(1-playerReveal);width:480;height:480;visible:mediaPage
   opacity:coverPosition.jacketOpacity
   transformOrigin:Item.TopLeft;scale:52/480+(1-52/480)*playerReveal
@@ -1222,12 +1258,13 @@ Rectangle {
   property string artwork:art(song.id)
   property string loadedArtwork:""
   property string sampledArtwork:""
+  property string shownArtwork:""
   function refreshCover(){if(!app.canvasAttached(coverFade))return;if(artwork&&!isImageLoaded(artwork)&&!isImageLoading(artwork))loadImage(artwork);requestPaint();}
-  onArtworkChanged:{if(available&&loadedArtwork&&loadedArtwork!==artwork)unloadImage(loadedArtwork);loadedArtwork=artwork;refreshCover();}
+  onArtworkChanged:{if(available&&loadedArtwork&&loadedArtwork!==artwork)unloadImage(loadedArtwork);loadedArtwork=artwork;shownArtwork="";refreshCover();}
   onAvailableChanged:if(available)refreshCover()
   onVisibleChanged:if(visible)refreshCover()
   onImageLoaded:{if(app.canvasAttached(coverFade)){if(artwork&&isImageError(artwork))artDecodeError();requestPaint();}}
-  onPaint:{var c=app.paintContext(coverFade);if(!c)return;c.reset();c.clearRect(0,0,width,height);if(!artwork||!isImageLoaded(artwork))return;
+  onPaint:{var c=app.paintContext(coverFade);if(!c)return;c.reset();c.clearRect(0,0,width,height);if(!artwork||!isImageLoaded(artwork)){shownArtwork="";return;}
    // Sample only when the album changes, never during a drag or playback tick.
    // A dominant chromatic cluster avoids turning red portrait covers into grey.
    if(sampledArtwork!==artwork){c.drawImage(artwork,0,0,16,16);var pixels=c.getImageData(0,0,16,16).data,buckets={},best=null;
@@ -1235,11 +1272,54 @@ Rectangle {
      var key=Math.floor(r/48)*36+Math.floor(g/48)*6+Math.floor(b/48),bucket=buckets[key]||{n:0,r:0,g:0,b:0};bucket.n++;bucket.r+=r;bucket.g+=g;bucket.b+=b;buckets[key]=bucket;if(!best||bucket.n>best.n)best=bucket;
     }
     app.mediaTint=best?Qt.rgba(best.r/best.n/255*0.8,best.g/best.n/255*0.8,best.b/best.n/255*0.8,1):"#454545";sampledArtwork=artwork;
+    app.navBackLightSample=app.navBackLocalSample(pixels,16);
+    app.navBackLightArtwork=artwork;
    }
    c.clearRect(0,0,width,height);c.drawImage(artwork,0,0,480,480);
-   c.globalCompositeOperation="destination-in";var fade=c.createLinearGradient(0,300,0,480);fade.addColorStop(0,"white");fade.addColorStop(1,"transparent");c.fillStyle=fade;c.fillRect(0,0,width,height);c.globalCompositeOperation="source-over";}
+   c.globalCompositeOperation="destination-in";var fade=c.createLinearGradient(0,300,0,480);fade.addColorStop(0,"white");fade.addColorStop(1,"transparent");c.fillStyle=fade;c.fillRect(0,0,width,height);c.globalCompositeOperation="source-over";shownArtwork=artwork;}
  }
  }}
+ }
+ // Cached catalog and streaming FLAC jackets exist only as an Image, so read
+ // their raw top-left corner from a 16x16 Canvas instead. Keep the probe behind
+ // the opaque background and create it only while a bounded jacket is on a
+ // media page with no analyzer overlay; deactivating the Loader destroys the
+ // Canvas and its image.
+ Loader {objectName:"CloudNavBackProbe";z:-5;x:0;y:0;width:16;height:16
+  active:app.visible&&app.mediaPage&&app.boundedArtwork&&!app.analysisOpen
+  sourceComponent:Component {
+   Canvas {id:navBackProbe;objectName:"CloudNavBackProbeCanvas";width:16;height:16;enabled:false
+    property string artwork:art(song.id)
+    property string loadedArtwork:""
+    property string sampledArtwork:""
+    // Never decode a second copy while the catalog Image has no health budget
+    // or is not loading/showing the bounded jacket.
+    property bool allowed:catalogCover.pressure<2&&(catalogCover.status===Image.Loading||catalogCover.status===Image.Ready)
+    function dropProbeImage(){if(available&&loadedArtwork&&(isImageLoaded(loadedArtwork)||isImageLoading(loadedArtwork)))unloadImage(loadedArtwork);loadedArtwork="";}
+    function refreshProbe(){
+     if(!available||!allowed||!artwork)return;
+     if(loadedArtwork&&loadedArtwork!==artwork&&(isImageLoaded(loadedArtwork)||isImageLoading(loadedArtwork)))unloadImage(loadedArtwork);
+     if(!isImageLoaded(artwork)&&!isImageLoading(artwork))loadImage(artwork);
+     loadedArtwork=artwork;requestPaint();
+    }
+    onArtworkChanged:{sampledArtwork="";refreshProbe();}
+    onAllowedChanged:{if(allowed)refreshProbe();else if(available){dropProbeImage();requestPaint();}}
+    onAvailableChanged:if(available)refreshProbe()
+    onVisibleChanged:if(visible)refreshProbe()
+    onImageLoaded:if(available&&allowed&&artwork&&isImageLoaded(artwork))requestPaint()
+    onPaint:{
+     var c=app.paintContext(navBackProbe);if(!c)return;
+     c.reset();c.clearRect(0,0,width,height);
+     if(!allowed||!artwork||!isImageLoaded(artwork)||sampledArtwork===artwork)return;
+     c.drawImage(artwork,0,0,16,16);
+     var pixels=c.getImageData(0,0,16,16).data;
+     c.clearRect(0,0,width,height);
+     sampledArtwork=artwork;
+     app.navBackLightSample=app.navBackLocalSample(pixels,16);
+     app.navBackLightArtwork=artwork;
+    }
+   }
+  }
  }
  function coverBudget(code,text){
   if(code===200&&text&&text.length<160){
@@ -1262,7 +1342,7 @@ Rectangle {
  MouseArea {anchors.fill:parent;onClicked:{}}
  // Navigation lives above content; no live blur or full-screen offscreen textures.
  Item {id:nav;visible:!app.waveWide;x:12;y:10;width:456;height:64;z:5
-  Loader {objectName:"CloudNavBack";x:0;y:8;width:48;height:48;sourceComponent:glyph;property string symbol:history.length?(fullscreen?"down":"back"):"close";MouseArea {anchors.fill:parent;onClicked:history.length?back():closeApp()}}
+  Loader {objectName:"CloudNavBack";x:0;y:8;width:48;height:48;sourceComponent:glyph;property string symbol:history.length?(fullscreen?"down":"back"):"close";property color ink:app.navBackInk;MouseArea {anchors.fill:parent;onClicked:history.length?back():closeApp()}}
   Text {objectName:"CloudNavTitle";font.family:app.uiFont;x:58;y:0;width:258;height:64;verticalAlignment:Text.AlignVCenter;visible:!mediaPage;text:page==="home"?"酷狗音乐":pageTitle;color:primary;font.pixelSize:app.titleType;font.bold:true;elide:Text.ElideRight}
   Item {x:324;y:4;width:60;height:60
    Item {x:(parent.width-width*scale)/2;y:0;width:64;height:72;scale:cacheRing.scale;transformOrigin:Item.TopLeft
